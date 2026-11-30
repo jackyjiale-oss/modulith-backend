@@ -51,7 +51,7 @@ NuGet audit is off for these commands (`NuGetAudit=false` in the environment). T
 
 A new option `--from-release VERSION`:
 
-- `VERSION` is a stable `x.y.z`; the option requires `--add-module` and cannot be combined with `--from-package`, `--generate-only` or `--integration`.
+- `VERSION` is a stable `x.y.z`; the option requires `--add-module` and cannot be combined with `--from-package`, `--generate-only`, `--integration` or `--gates` (the format and coverage gates assert the checkout's own rules).
 - It sets where the project comes from (steps 1 and 2 above) and which hive the module step uses (hive B). Everything after the module is added is the existing code.
 - The checks that assert the **checkout's** expectations of a generated project (its file list, the files the template must leave out, the switch markers, the exact lock files a switch-off writes) do not apply to an older release and are skipped in this mode, as are the repo-only script tests; `package-smoke` and the full smoke cover them. The plan names each step that is skipped and the rule that decides it (a check that compares the project with the checkout is skipped; one that tests the module or the build is kept).
 
@@ -66,8 +66,8 @@ Consequences: today the array is `["1.0.0"]`; after a 1.1 it is `["1.0.0","1.1.0
 In `.github/workflows/template-matrix.yml`:
 
 - `compat-versions` runs the resolver and exposes the array as a job output.
-- `module-compat` takes its matrix from that output: each version crossed with the two shapes of `module-template` (all switches on with `Billing` and a Contracts project; all switches off with `LeaveManagement`). Today that is two legs, after a 1.1 four. Each runs `template-smoke.sh --from-release <version> --add-module ...` with `timeout-minutes: 45`, the checkout's `global.json` SDK, and `contents: read` only. The version, the switches and the module arguments reach the script through `env`, never through a `${{ }}` expression in a `run:` step (static rule 1).
-- `module-compat-result`, named `module-compat`, `needs` the matrix and runs `if: always()`. It succeeds when every leg succeeded or the matrix was empty, and fails when any leg failed or was cancelled. **This is the check that can be required:** the legs' names contain a version that changes over time, and a required check needs a fixed name.
+- `module-compat-leg` takes its matrix from that output: each version crossed with the two shapes of `module-template` (all switches on with `Billing` and a Contracts project; all switches off with `LeaveManagement`). Today that is two legs, after a 1.1 four. Each runs `template-smoke.sh --from-release <version> --add-module ...` with `timeout-minutes: 45`, the checkout's `global.json` SDK, and `contents: read` only. The version, the switches and the module arguments reach the script through `env`, never through a `${{ }}` expression in a `run:` step (static rule 1).
+- `module-compat` (the summary) `needs` the version job and the matrix and runs `if: always()`. It succeeds when every leg succeeded or the matrix was empty, and fails when any leg failed or was cancelled. **This is the check that can be required:** the legs' names contain a version that changes over time, and a required check needs a fixed name.
 - It runs on every pull request and push to `main`, like the other jobs of the workflow. It starts as a check that is not required and joins the required list after its first green run on a pull request, as `package-smoke` and `module-template` did (`docs/repository-management.md`).
 
 ### 4.5 When something goes wrong
