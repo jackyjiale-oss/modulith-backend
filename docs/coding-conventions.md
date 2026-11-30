@@ -187,7 +187,7 @@ These are part of public contracts or operations. Changing one is a breaking cha
 | DB tables | PascalCase plural | `LeaveRequests` |
 | DB columns | PascalCase; PK `Id`; FK `{Entity}Id`; booleans `Is…`/`Has…`; timestamps `{Event}At`; hashes `{Name}Hash`; encrypted `{Name}Encrypted` | `ApproverId`, `IsDeleted`, `TokenHash` |
 | DB indexes | EF default `IX_{Table}_{Columns}` | `IX_LeaveRequests_EmployeeId_CreatedAt_Id` |
-| Log message templates | PascalCase placeholders; message templates only, **never string interpolation** | `"Leave request {LeaveRequestId} submitted"` (CA2254) |
+| Log message templates | PascalCase placeholders; message templates only, **never string interpolation**; each message is a `[LoggerMessage]` method, never a `LogInformation`-style call | `"Leave request {LeaveRequestId} submitted"` (CA2254, CA1848) |
 | `ActivitySource` / `Meter` names | `TemplateName.{Module}` | `TemplateName.Auth` |
 | Metric instruments | lowercase, dot-separated | `templatename.auth.logins.failed` |
 | Cache keys | lowercase `{app}:{tenant}:{module}:{entity}:{id}:v{n}` | `templatename:t1:sample:leave-request:…:v1` |
@@ -199,7 +199,7 @@ These are part of public contracts or operations. Changing one is a breaking cha
 
 | Mechanism | What it checks | Where configured |
 |---|---|---|
-| `.editorconfig` naming rules (IDE1006) + code style (IDE0130, IDE0161, `var`) | Casing, `I`/`T` prefixes, `_camelCase` fields, `Async` suffix on `async` methods, namespace = folder, file-scoped namespaces | `.editorconfig` (root) and `tests/.editorconfig` (test-method overrides) |
+| `.editorconfig` naming rules (IDE1006) + code style (IDE0130, IDE0161, `var`) + CA1848 | Casing, `I`/`T` prefixes, `_camelCase` fields, `Async` suffix on `async` methods, namespace = folder, file-scoped namespaces, no `LogInformation`-style calls (use a `[LoggerMessage]` method; a one-off path where the allocation does not matter may suppress CA1848 with a reason) | `.editorconfig` (root) and `tests/.editorconfig` (test-method overrides) |
 | Build (`EnforceCodeStyleInBuild` + `TreatWarningsAsErrors` in Release) | Turns the above into build errors in CI | `Directory.Build.props` |
 | Architecture tests | Role suffixes (Command, Query, Handler, Validator, DomainEvent, Repository, DbContext, Configuration), forbidden suffixes (G5), `Async` on Task-returning methods, `CancellationToken cancellationToken` as the last parameter (these three over every `src` assembly, the `*.Contracts` ones included), sealed/internal rules, module layering, translation completeness, audited entities (application-generated keys, no owned types, secret names ignored or masked, store-generated columns ignored) | `tests/TemplateName.ArchitectureTests/` |
 | Commit-message hook + CI PR-title check | Conventional Commits format, allowed types and scopes, length | `.githooks/commit-msg`, `build/scripts/check-commit-msg.sh`, `.github/workflows/pr-title.yml` |
