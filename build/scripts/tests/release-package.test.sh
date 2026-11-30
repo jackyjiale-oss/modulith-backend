@@ -311,25 +311,18 @@ find_python() {
   return 1
 }
 
-# The release-candidate keys belong to this repository only: the root release-please config minus those three lines is the copy a
-# generated project receives (build/template-content replaces the root file in the generated output). A "release-as" line is not in
-# the list, so one left in the root config fails the comparison below: it forces one version and must not stay after that release.
-# "prerelease" is false so that release-please graduates 1.0.0-rc.N to 1.0.0 (ADR 0043). The three keys stay until v1.0.0 exists;
-# the post-release PR removes them, this assertion and the key list, and the two files are then identical.
+# The root release-please config and the copy a generated project receives (build/template-content replaces the root file in the
+# generated output) are identical since v1.0.0 (ADR 0043): the release-candidate keys ("versioning", "prerelease", "prerelease-type")
+# were removed once v1.0.0 existed. A "release-as" line left in the root config fails the comparison too: it forces one version and
+# must not stay after that release. To run a release-candidate line again, add the keys back (docs/releasing.md section 3) and relax
+# this comparison for as long as that line lasts.
 root_config="$repo_root/release-please-config.json"
 content_config="$repo_root/build/template-content/release-please-config.json"
 if [[ ! -f "$content_config" ]]; then
   fail "$content_config does not exist"
 else
-  for key in versioning prerelease prerelease-type; do
-    grep -qE "^[[:space:]]*\"$key\"" "$root_config" || fail "release-please-config.json does not contain the \"$key\" key"
-    ! grep -qE "^[[:space:]]*\"$key\"" "$content_config" || fail "build/template-content/release-please-config.json contains the \"$key\" key"
-  done
-  grep -qE '^[[:space:]]*"prerelease": false,?$' "$root_config" ||
-    fail "release-please-config.json must set \"prerelease\": false until v1.0.0 exists (ADR 0043)"
-  grep -vE '^[[:space:]]*"(versioning|prerelease|prerelease-type)"' "$root_config" > "$tmp/config-without-rc.json" || true
-  cmp -s "$tmp/config-without-rc.json" "$content_config" ||
-    fail "release-please-config.json without its release-candidate lines differs from build/template-content/release-please-config.json"
+  cmp -s "$root_config" "$content_config" ||
+    fail "release-please-config.json differs from build/template-content/release-please-config.json"
   if ! python_cmd="$(find_python ${PYTHON_CANDIDATES:-python3 python})"; then
     fail "no working python interpreter found (tried ${PYTHON_CANDIDATES:-python3 python}); the JSON check needs one"
   else
