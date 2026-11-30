@@ -100,7 +100,7 @@
     <value>此电话号码已被其他账户使用。</value>
   </data>
   <data name="auth.email_taken" xml:space="preserve">
-    <value>使用此电子邮件地址的账户已存在。</value>
+    <value>使用此邮箱地址的账户已存在。</value>
   </data>
   <data name="auth.cannot_lock_self" xml:space="preserve">
     <value>您不能锁定自己的账户。</value>
@@ -154,10 +154,10 @@
     <value>目前无法连接登录提供方。请稍后再试，或使用其他方式登录。</value>
   </data>
   <data name="auth.external_email_unverified" xml:space="preserve">
-    <value>提供方没有提供已验证的电子邮件地址，因此无法创建或关联账户。</value>
+    <value>提供方没有提供已验证的邮箱地址，因此无法创建或关联账户。</value>
   </data>
   <data name="auth.external_link_required" xml:space="preserve">
-    <value>使用此电子邮件地址的账户已存在。请按常规方式登录，并在设置中关联该提供方。</value>
+    <value>使用此邮箱地址的账户已存在。请按常规方式登录，并在设置中关联该提供方。</value>
   </data>
   <data name="auth.external_sign_up_disabled" xml:space="preserve">
     <value>此登录没有对应的账户，且不能用它创建新账户。</value>

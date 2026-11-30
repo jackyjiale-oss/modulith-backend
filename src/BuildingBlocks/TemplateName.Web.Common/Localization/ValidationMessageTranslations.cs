@@ -6,7 +6,7 @@ namespace TemplateName.Web.Common.Localization;
 /// FluentValidation's built-in messages plus <c>ms</c> and <c>zh-Hans</c> translations, which it does not ship (it has <c>zh-CN</c>,
 /// which a <c>zh-Hans</c> UI culture never reaches). Covers the validators the solution uses and the other common ones; add a row
 /// when a validator not listed here starts being used. Placeholders (<c>{PropertyName}</c>, …) stay exactly as in the English text.
-/// The translations are drafts that need native review.
+/// The translations were reviewed by native speakers on 2026-11-30; a row added later is a draft until one has reviewed it.
 /// </summary>
 internal sealed class ValidationMessageTranslations : LanguageManager
 {
@@ -44,10 +44,10 @@ internal sealed class ValidationMessageTranslations : LanguageManager
             "'{PropertyName}' 必须介于 {From} 和 {To} 之间。您输入了 {PropertyValue}。"),
         ("EmailValidator",
             "'{PropertyName}' bukan alamat e-mel yang sah.",
-            "'{PropertyName}' 不是有效的电子邮件地址。"),
+            "'{PropertyName}' 不是有效的邮箱地址。"),
         ("EnumValidator",
-            "Julat nilai '{PropertyName}' tidak termasuk '{PropertyValue}'.",
-            "'{PropertyName}' 的取值范围不包含 '{PropertyValue}'。"),
+            "'{PropertyValue}' bukan nilai yang sah untuk '{PropertyName}'.",
+            "'{PropertyValue}' 不是 '{PropertyName}' 的有效取值。"),
     ];
 
     public ValidationMessageTranslations()

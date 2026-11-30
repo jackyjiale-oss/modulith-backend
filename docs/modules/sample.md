@@ -86,7 +86,7 @@ stateDiagram-v2
 | `leave.not_pending` | 409 | — | Only a pending leave request can be approved. |
 | `leave.not_found` | 404 | `id` | Leave request '{id}' was not found. |
 
-The codes are declared in `Domain/LeaveRequests/LeaveRequestErrors.cs`. Their messages are in `Resources/SampleErrorMessages.resx` (English) with `SampleErrorMessages.ms.resx` and `SampleErrorMessages.zh-Hans.resx` (drafts awaiting native review); `AddSampleModule` registers them, and `detail` is the message in the caller's language with `{id}` filled in.
+The codes are declared in `Domain/LeaveRequests/LeaveRequestErrors.cs`. Their messages are in `Resources/SampleErrorMessages.resx` (English) with `SampleErrorMessages.ms.resx` and `SampleErrorMessages.zh-Hans.resx` (reviewed by native speakers on 2026-11-30); `AddSampleModule` registers them, and `detail` is the message in the caller's language with `{id}` filled in.
 
 The submit validator rejects an end date before the start date first (`validation.failed`, field `endDate`); `leave.invalid_date_range` is the aggregate's own guard. Shared codes from the building blocks also apply, with their messages in `CommonErrorMessages` (Web.Common) and `InfrastructureErrorMessages` (Infrastructure.Common): `validation.failed`, `request.malformed`, `http.401`, `http.403`, `concurrency.conflict`, `idempotency.*`, `rate_limit.exceeded`, `server.unexpected_error`.
 

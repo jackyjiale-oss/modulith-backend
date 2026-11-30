@@ -25,6 +25,10 @@ public sealed class MfaNotificationTemplateTests
 
     public static TheoryData<string> Cultures => new(RecipientCulture.Supported);
 
+    /// <summary>The time and its zone as a notice shows them: Simplified Chinese uses full-width parentheses, as its native review decided.</summary>
+    private static string When(string culture) =>
+        culture == "zh-Hans" ? "2026-10-09 14:30 （Asia/Kuala_Lumpur）" : "2026-10-09 14:30 (Asia/Kuala_Lumpur)";
+
     [Theory]
     [MemberData(nameof(Cultures))]
     public void Mfa_changed_templates_render_a_distinct_sentence_for_every_kind(string culture)
@@ -37,8 +41,8 @@ public sealed class MfaNotificationTemplateTests
 
             message.TextBody.ShouldNotBeNullOrWhiteSpace($"{culture} {kind} text");
             message.HtmlBody.ShouldNotBeNullOrWhiteSpace($"{culture} {kind} html");
-            message.TextBody.ShouldContain("2026-10-09 14:30 (Asia/Kuala_Lumpur)", customMessage: $"{culture} {kind} text");
-            message.HtmlBody.ShouldContain("2026-10-09 14:30 (Asia/Kuala_Lumpur)", customMessage: $"{culture} {kind} html");
+            message.TextBody.ShouldContain(When(culture), customMessage: $"{culture} {kind} text");
+            message.HtmlBody.ShouldContain(When(culture), customMessage: $"{culture} {kind} html");
             message.TextBody.ShouldNotContain(kind, Case.Insensitive);
 
             // A mistyped condition renders its sentence as nothing; the greeting and the time paragraphs would hide that, so the
@@ -111,7 +115,7 @@ public sealed class MfaNotificationTemplateTests
         unknown.TextBody.ShouldNotContain("\n\n\n");
         unknown.HtmlBody.ShouldNotContain("<p></p>");
         Regex.Count(unknown.HtmlBody, "<p[ >]").ShouldBe(Regex.Count(known.HtmlBody!, "<p[ >]") - 1, culture);
-        unknown.TextBody.ShouldContain("2026-10-09 14:30 (Asia/Kuala_Lumpur)");
+        unknown.TextBody.ShouldContain(When(culture));
     }
 
     [Theory]

@@ -41,14 +41,11 @@
   </resheader>
   <data name="leave.invalid_date_range" xml:space="preserve">
     <value>Tarikh tamat tidak boleh lebih awal daripada tarikh mula.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="leave.not_pending" xml:space="preserve">
     <value>Hanya permohonan cuti yang masih menunggu kelulusan boleh diluluskan.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="leave.not_found" xml:space="preserve">
-    <value>Permohonan cuti '{id}' tidak ditemui.</value>
-    <comment>Draft – needs native review</comment>
+    <value>Permohonan cuti '{id}' tidak dijumpai.</value>
   </data>
 </root>

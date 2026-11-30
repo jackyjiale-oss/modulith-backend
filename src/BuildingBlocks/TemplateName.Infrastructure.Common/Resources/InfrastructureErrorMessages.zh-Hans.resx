@@ -41,18 +41,14 @@
   </resheader>
   <data name="concurrency.conflict" xml:space="preserve">
     <value>该资源已被另一个请求修改。请重新加载后再试。</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="idempotency.invalid_key" xml:space="preserve">
     <value>Idempotency-Key 请求头必须是长度为 1 到 100 个字符的单个值。</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="idempotency.in_progress" xml:space="preserve">
     <value>使用此 Idempotency-Key 的请求仍在处理中，请稍后重试。</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="idempotency.key_reused" xml:space="preserve">
     <value>此 Idempotency-Key 已用于另一个不同的请求。</value>
-    <comment>Draft – needs native review</comment>
   </data>
 </root>

@@ -41,18 +41,14 @@
   </resheader>
   <data name="concurrency.conflict" xml:space="preserve">
     <value>Sumber ini telah diubah oleh permintaan lain. Muat semula dan cuba lagi.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="idempotency.invalid_key" xml:space="preserve">
     <value>Pengepala Idempotency-Key mestilah satu nilai tunggal sepanjang 1 hingga 100 aksara.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="idempotency.in_progress" xml:space="preserve">
     <value>Permintaan dengan Idempotency-Key ini masih sedang diproses. Cuba lagi kemudian.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="idempotency.key_reused" xml:space="preserve">
     <value>Idempotency-Key ini telah digunakan untuk permintaan yang lain.</value>
-    <comment>Draft – needs native review</comment>
   </data>
 </root>

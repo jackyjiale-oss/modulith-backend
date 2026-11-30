@@ -41,14 +41,11 @@
   </resheader>
   <data name="leave.invalid_date_range" xml:space="preserve">
     <value>结束日期不能早于开始日期。</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="leave.not_pending" xml:space="preserve">
     <value>只有待审批的请假申请才能被批准。</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="leave.not_found" xml:space="preserve">
-    <value>找不到请假申请“{id}”。</value>
-    <comment>Draft – needs native review</comment>
+    <value>未找到请假申请“{id}”。</value>
   </data>
 </root>
