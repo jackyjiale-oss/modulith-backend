@@ -32,7 +32,7 @@ public sealed class AdminUserTests(IntegrationTestWebAppFactory factory) : Admin
     private const string Password = AuthTestHarness.Password;
     //#if (notifications)
     private const string NewPassword = "a brand new passphrase";
-    private const string AccountCreatedMalaySubject = "Akaun anda sedia: tetapkan kata laluan anda";
+    private const string AccountCreatedMalaySubject = "Akaun anda sudah sedia: tetapkan kata laluan anda";
     private const string ForcedResetSubject = "An administrator asked you to set a new password";
     //#endif
 

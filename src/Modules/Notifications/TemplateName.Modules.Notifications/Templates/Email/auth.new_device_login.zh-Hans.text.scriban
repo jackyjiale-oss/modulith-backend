@@ -1,6 +1,6 @@
 {{ display_name }}，您好：
 
-您的账户于 {{ occurred_at }} ({{ time_zone }}) 在新设备上登录。
+您的账户于 {{ occurred_at }} （{{ time_zone }}） 在新设备上登录。
 
 {{ if ip_address != "" }}此次登录来自地址 {{ ip_address }}。
 

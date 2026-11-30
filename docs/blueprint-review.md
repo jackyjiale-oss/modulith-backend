@@ -187,9 +187,9 @@ Blueprint 7.14 gives two lines to localization ("`Accept-Language` support; erro
 | 5. Platform | Output/HybridCache keys for localized responses must vary by UI culture (`Vary: Accept-Language`). |
 | 6. Delivery | Docker image must ship ICU (`InvariantGlobalization=false`; use the `-extra` variant if adopting chiseled images), or I8 stops the app at boot. |
 
-### 8.3 Open item
+### 8.3 Closed item
 
-Malay and Chinese strings written during implementation are drafts. They need review by a native speaker before v1.0; the README lists this as a release task.
+Reviewed by native speakers of Malay and Simplified Chinese on 2026-11-30: every error message, notification text, the email footer, the validation messages and the maintenance page. Strings added later follow CONTRIBUTING §5.
 
 ---
 

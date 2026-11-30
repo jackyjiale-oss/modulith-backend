@@ -41,58 +41,44 @@
   </resheader>
   <data name="validation.failed" xml:space="preserve">
     <value>Satu atau lebih ralat pengesahan telah berlaku.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="request.malformed" xml:space="preserve">
     <value>Format permintaan tidak sah.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="server.unexpected_error" xml:space="preserve">
     <value>Ralat yang tidak dijangka telah berlaku.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="rate_limit.exceeded" xml:space="preserve">
     <value>Terlalu banyak permintaan. Sila cuba lagi kemudian.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="http.400" xml:space="preserve">
     <value>Permintaan tidak sah.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="http.401" xml:space="preserve">
     <value>Anda perlu log masuk untuk mengakses sumber ini.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="http.403" xml:space="preserve">
     <value>Anda tidak mempunyai kebenaran untuk mengakses sumber ini.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="http.404" xml:space="preserve">
-    <value>Sumber yang diminta tidak ditemui.</value>
-    <comment>Draft – needs native review</comment>
+    <value>Sumber yang diminta tidak dijumpai.</value>
   </data>
   <data name="http.405" xml:space="preserve">
     <value>Kaedah HTTP ini tidak dibenarkan untuk sumber ini.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="http.415" xml:space="preserve">
     <value>Jenis kandungan permintaan tidak disokong.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="pagination.invalid_cursor" xml:space="preserve">
     <value>Kursor tidak sah. Mulakan semula dari halaman pertama.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="pagination.cursor_mismatch" xml:space="preserve">
     <value>Kursor ini dikeluarkan untuk isihan atau penapis yang berbeza. Mulakan semula dari halaman pertama.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="pagination.invalid_sort" xml:space="preserve">
     <value>Isihan tidak sah. Medan yang boleh diisih: {allowed}.</value>
-    <comment>Draft – needs native review</comment>
   </data>
   <data name="concurrency.precondition_failed" xml:space="preserve">
     <value>Sumber ini telah diubah sejak anda membacanya. Baca semula dan cuba lagi dengan ETag semasanya.</value>
-    <comment>Draft – needs native review</comment>
   </data>
 </root>

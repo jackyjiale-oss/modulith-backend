@@ -21,6 +21,10 @@ public sealed class ExternalLoginNotificationTemplateTests
 
     public static TheoryData<string> Cultures => new(RecipientCulture.Supported);
 
+    /// <summary>The time and its zone as a notice shows them: Simplified Chinese uses full-width parentheses, as its native review decided.</summary>
+    private static string When(string culture) =>
+        culture == "zh-Hans" ? "2026-10-09 14:30 （Asia/Kuala_Lumpur）" : "2026-10-09 14:30 (Asia/Kuala_Lumpur)";
+
     [Theory]
     [MemberData(nameof(Cultures))]
     public void Linked_and_unlinked_say_different_things_in_every_part(string culture)
@@ -34,8 +38,8 @@ public sealed class ExternalLoginNotificationTemplateTests
             linked.TextBody.ShouldNotBe(unlinked.TextBody, $"{culture} {channel} text");
             linked.TextBody.ShouldContain("Google", customMessage: $"{culture} {channel} linked");
             unlinked.TextBody.ShouldContain("Google", customMessage: $"{culture} {channel} unlinked");
-            linked.TextBody.ShouldContain("2026-10-09 14:30 (Asia/Kuala_Lumpur)", customMessage: $"{culture} {channel} linked");
-            unlinked.TextBody.ShouldContain("2026-10-09 14:30 (Asia/Kuala_Lumpur)", customMessage: $"{culture} {channel} unlinked");
+            linked.TextBody.ShouldContain(When(culture), customMessage: $"{culture} {channel} linked");
+            unlinked.TextBody.ShouldContain(When(culture), customMessage: $"{culture} {channel} unlinked");
         }
     }
 

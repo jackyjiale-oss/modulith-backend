@@ -55,7 +55,7 @@
     <value>Kata laluan ini telah digunakan baru-baru ini. Pilih kata laluan yang lain.</value>
   </data>
   <data name="auth.password_breached" xml:space="preserve">
-    <value>Kata laluan ini terdapat dalam pelanggaran data yang diketahui. Pilih kata laluan yang lain.</value>
+    <value>Kata laluan ini pernah terdedah dalam kebocoran data yang diketahui. Pilih kata laluan yang lain.</value>
   </data>
   <data name="auth.current_password_incorrect" xml:space="preserve">
     <value>Kata laluan semasa tidak betul.</value>
@@ -121,10 +121,10 @@
     <value>Kod pengesahan tidak betul.</value>
   </data>
   <data name="auth.mfa_already_enabled" xml:space="preserve">
-    <value>Pengesahan dua langkah sudah dihidupkan.</value>
+    <value>Pengesahan dua langkah sudah diaktifkan.</value>
   </data>
   <data name="auth.mfa_not_enabled" xml:space="preserve">
-    <value>Pengesahan dua langkah belum dihidupkan.</value>
+    <value>Pengesahan dua langkah belum diaktifkan.</value>
   </data>
   <data name="auth.mfa_setup_not_pending" xml:space="preserve">
     <value>Tiada persediaan pengesah untuk disahkan. Mulakan persediaan semula.</value>
@@ -172,7 +172,7 @@
     <value>Log masuk yang dipautkan tidak dijumpai.</value>
   </data>
   <data name="auth.last_login_method" xml:space="preserve">
-    <value>Anda tidak boleh membuang satu-satunya cara anda untuk log masuk. Tetapkan kata laluan atau pautkan penyedia lain dahulu.</value>
+    <value>Anda tidak boleh mengalih keluar satu-satunya cara anda untuk log masuk. Tetapkan kata laluan atau pautkan penyedia lain dahulu.</value>
   </data>
   <data name="auth.step_up_identity_mismatch" xml:space="preserve">
     <value>Akaun penyedia ini tidak dipautkan kepada pengguna anda.</value>
