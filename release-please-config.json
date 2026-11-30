@@ -3,9 +3,6 @@
   "release-type": "simple",
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
-  "versioning": "prerelease",
-  "prerelease": false,
-  "prerelease-type": "rc",
   "pull-request-title-pattern": "chore(release): release${component} ${version}",
   "changelog-sections": [
     { "type": "feat", "section": "Added" },

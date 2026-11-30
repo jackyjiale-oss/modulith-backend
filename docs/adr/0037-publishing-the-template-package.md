@@ -57,5 +57,5 @@ We chose nuget.org with trusted publishing and a release asset, one package buil
 - The owner completes the one-time setup (`docs/releasing.md`), then merges the release candidate PR and approves the `nuget` environment.
 - A small pull request after the first release candidate is published: the README's install section (stable and prerelease forms, update and uninstall commands) and a NuGet badge.
 - Add `package-smoke (all-on)` and `package-smoke (all-off)` to the required checks after their first green run on `main`.
-- Cut v1.0 later, by the written checklist in `docs/releasing.md`, when the owner decides it is ready.
+- Cut v1.0 later, by the written checklist in `docs/releasing.md`, when the owner decides it is ready. Done 2026-11-30: `1.0.0` is on nuget.org. The cut graduated through `"prerelease": false` rather than the `release-as` this ADR assumed ([ADR 0043](0043-version-1-0-and-what-the-package-promises.md)).
 - Not built: package signing beyond what nuget.org does, a GitHub Packages mirror, an SBOM for the package, and a second maintainer to make the approval a control.
