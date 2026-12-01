@@ -6,6 +6,8 @@
 tests
 docs
 .env*
-**/appsettings.Development.json
+# Local settings overrides (appsettings.Development.json, .Local.json, .Production.json) stay out of the image; appsettings.json,
+# which the image needs, does not match this pattern. A setting reaches a container through the environment.
+**/appsettings.*.json
 TestResults
 .superpowers
