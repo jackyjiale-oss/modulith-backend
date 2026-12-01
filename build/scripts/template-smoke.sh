@@ -33,7 +33,8 @@
 # With no arguments it generates with every switch on, builds and runs the unit and architecture tests.
 #
 # A full run also runs the repo-only script tests (build/scripts/tests/static-rules.test.sh, module-anchors.test.sh,
-# module-template-files.test.sh, add-module.test.sh and release-package.test.sh; add-module takes about 5 minutes) in one step,
+# module-template-files.test.sh, add-module.test.sh, release-package.test.sh and resolve-compat-versions.test.sh; add-module takes
+# about 5 minutes) in one step,
 # "Running the repo-only script tests".
 #
 # CI runs the integration tests of the default project in the build-test job; --integration is for a machine with Docker.
@@ -295,6 +296,8 @@ for forbidden in \
   build/scripts/tests/add-module.test.sh \
   build/scripts/release-package.sh \
   build/scripts/tests/release-package.test.sh \
+  build/scripts/resolve-compat-versions.sh \
+  build/scripts/tests/resolve-compat-versions.test.sh \
   build/scripts/tests/static-rules.test.sh \
   templates \
   .github/workflows/template-matrix.yml \
@@ -583,8 +586,8 @@ fi
 # The scripts of the module item template and the release-package script are repo-only (template.json leaves them and their tests out
 # of every generated project), so they are tested here, in one step, and only by a full run: add-module.test.sh takes about 5 minutes,
 # which --generate-only must not pay.
-step "Running the repo-only script tests (static-rules, module-anchors, module-template-files, add-module, release-package: about 6 minutes)"
-for repo_test in static-rules module-anchors module-template-files add-module release-package; do
+step "Running the repo-only script tests (static-rules, module-anchors, module-template-files, add-module, release-package, resolve-compat-versions: about 6 minutes)"
+for repo_test in static-rules module-anchors module-template-files add-module release-package resolve-compat-versions; do
   bash "$repo_root/build/scripts/tests/$repo_test.test.sh"
 done
 
