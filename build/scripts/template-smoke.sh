@@ -4,7 +4,7 @@
 #
 # Usage: bash build/scripts/template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory]
 #                                             [--add-module NAME [--module-contracts]] [--from-package [PATH]]
-#                                             [--integration] [--gates] [--generate-only] [--output DIR]
+#                                             [--from-release VERSION] [--integration] [--gates] [--generate-only] [--output DIR]
 #   --notifications, --includeSample, --caching  the template switches, passed to `dotnet new` (defaults: true, true, redis).
 #   --add-module NAME  after the restore and the path-length guard, add the module NAME to the generated project with the item template
 #                   (`dotnet new modulith-module -n NAME --prefix Acme.Smoke --allow-scripts yes`, from the same private hive); the
@@ -21,6 +21,16 @@
 #                   It composes with --generate-only, --add-module and the switches. The environment variable
 #                   RELEASE_PACKAGE_PACK_ARGS reaches that pack unchanged (a test hook: the negative test runs with
 #                   RELEASE_PACKAGE_PACK_ARGS='-p:NoDefaultExcludes=false', which drops the dotfiles, and the smoke must then fail).
+#   --from-release VERSION  the cross-version module check (ADR 0043): generate the project from the PUBLISHED package
+#                   Modulith.Backend.Templates VERSION (a stable x.y.z, downloaded from nuget.org's flat container) and add the module
+#                   with the CHECKOUT's item template, which then meets the older project's own add-module.sh and anchors. The package
+#                   and the checkout go into two private hives, because both packages' item templates share one identity. Requires
+#                   --add-module; cannot be combined with --from-package, --generate-only, --integration or --gates (those assert
+#                   the checkout's own rules). It composes with the switches and --module-contracts. The checks that compare the project
+#                   with the checkout (file list, markers, lock files a switch-off writes), the repo-only script tests and the path guard
+#                   on the project are skipped; the module checks, the locked-mode restore, the second run (exit 73), the Release build and
+#                   the unit and architecture tests run. NuGet audit is off: the project is a throwaway fixture, and an advisory disclosed
+#                   after the release would fail the leg through NU1903/NU1904 for a reason that has nothing to do with modules.
 #   --integration   also run the integration tests (they need Docker); without it only the unit and architecture tests run.
 #   --gates         also run the quality gates of the generated project's CI (ci.yml): `dotnet format --verify-no-changes`, the tests
 #                   with coverage and the 80 % line-coverage gate, and the licence check. The coverage covers the tests that ran, so
@@ -56,16 +66,17 @@ add_module=""
 module_contracts=false
 from_package=false
 package_path=""
+release_version=""
 
 usage_error() {
   echo "template-smoke: $1" >&2
-  echo "usage: template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory] [--add-module NAME [--module-contracts]] [--from-package [PATH]] [--integration] [--gates] [--generate-only] [--output DIR]" >&2
+  echo "usage: template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory] [--add-module NAME [--module-contracts]] [--from-package [PATH]] [--from-release VERSION] [--integration] [--gates] [--generate-only] [--output DIR]" >&2
   exit 2
 }
 
 while (( $# > 0 )); do
   case "$1" in
-    --notifications | --includeSample | --caching | --output | --add-module)
+    --notifications | --includeSample | --caching | --output | --add-module | --from-release)
       (( $# >= 2 )) || usage_error "$1 needs a value"
       case "$1" in
         --notifications) notifications="$2" ;;
@@ -73,6 +84,7 @@ while (( $# > 0 )); do
         --caching) caching="$2" ;;
         --output) output_dir="$2" ;;
         --add-module) add_module="$2" ;;
+        --from-release) release_version="$2" ;;
       esac
       shift 2
       ;;
@@ -90,6 +102,15 @@ while (( $# > 0 )); do
 done
 if [[ "$module_contracts" == "true" && -z "$add_module" ]]; then
   usage_error "--module-contracts is only valid together with --add-module NAME"
+fi
+from_release=false
+if [[ -n "$release_version" ]]; then
+  from_release=true
+  [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage_error "--from-release '$release_version' is not a stable version x.y.z"
+  [[ -n "$add_module" ]] || usage_error "--from-release needs --add-module NAME: the check is about adding a module"
+  if [[ "$from_package" == "true" || "$generate_only" == "true" || "$run_integration" == "true" || "$run_gates" == "true" ]]; then
+    usage_error "--from-release cannot be combined with --from-package, --generate-only, --integration or --gates (the format and coverage gates assert the checkout's own rules)"
+  fi
 fi
 if [[ -n "$add_module" && "$generate_only" == "true" ]]; then
   usage_error "--add-module cannot be combined with --generate-only: the module is added after the restore, which --generate-only skips"
@@ -157,7 +178,24 @@ step "Testing the dead-reference check (its own test)"
 bash "$repo_root/build/scripts/tests/dead-reference-check.test.sh"
 
 cd "$repo_root"
-if [[ "$from_package" == "true" ]]; then
+hive_checkout="$tmp/hive-checkout"
+if [[ "$from_release" == "true" ]]; then
+  # The project is a throwaway fixture generated by an older release: an advisory disclosed after that release is an error through
+  # NU1903/NU1904 (Directory.Build.props) and would fail the leg for a reason that has nothing to do with modules. NuGetAudit is read
+  # from the environment because no Directory.Build.props of any release sets it.
+  export NuGetAudit=false
+  # The version and the id are lower case in the flat container's paths.
+  release_url="https://api.nuget.org/v3-flatcontainer/modulith.backend.templates/$release_version/modulith.backend.templates.$release_version.nupkg"
+  package_path="$tmp/release/modulith.backend.templates.$release_version.nupkg"
+  step "Downloading Modulith.Backend.Templates $release_version from nuget.org"
+  mkdir -p "$tmp/release"
+  # A missing version (404) is retried too: a release that was published seconds ago can lag in the flat container.
+  curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors --output "$package_path" "$release_url" \
+    || { echo "FAIL: Modulith.Backend.Templates $release_version could not be downloaded from $release_url" >&2; exit 1; }
+  [[ -s "$package_path" ]] || { echo "FAIL: the download of Modulith.Backend.Templates $release_version from $release_url is empty" >&2; exit 1; }
+  step "Installing the template from the release $release_version (private hive $hive)"
+  dotnet new install "$package_path" --force --debug:custom-hive "$hive"
+elif [[ "$from_package" == "true" ]]; then
   if [[ -z "$package_path" ]]; then
     step "Packing the checkout as version 0.0.0-smoke into $tmp/pack"
     # release-package.sh pack prints the absolute path of the .nupkg as its last line; dotnet pack's own output goes to stderr.
@@ -174,6 +212,10 @@ step "Generating $project_name (notifications=$notifications, includeSample=$inc
 dotnet new modulith-backend -n "$project_name" -o "$out" --debug:custom-hive "$hive" \
   --notifications "$notifications" --includeSample "$include_sample" --caching "$caching"
 
+# With --from-release the checks from here to the end of the --from-package comparison compare the project with the checkout (its
+# file list, its markers, its switch rules); they do not apply to an older release. package-smoke and the full smoke cover them.
+# The block is not indented, to keep the diff small.
+if [[ "$from_release" != "true" ]]; then
 step "Checking that no placeholder is left"
 leftover_content="$(grep -rIil "TemplateName" "$out" --exclude-dir=bin --exclude-dir=obj || true)"
 if [[ -n "$leftover_content" ]]; then
@@ -505,7 +547,6 @@ if [[ "$from_package" == "true" ]]; then
   # What the package holds is decided by its pack project, not by the engine's rules for a checkout, so a file the pack leaves out
   # (a dotfile, a folder under a default exclude) only shows when the two generations are compared. The checkout goes into a second
   # private hive; both hives live in $tmp, which the EXIT trap removes.
-  hive_checkout="$tmp/hive-checkout"
   compare_out="$tmp/compare/$project_name"
 
   # (a) one package installs both templates.
@@ -570,6 +611,7 @@ if [[ "$from_package" == "true" ]]; then
     fail "the module item template did not write its folder from both installs"
   fi
 fi
+fi
 
 if (( failures > 0 )); then
   echo
@@ -586,13 +628,21 @@ fi
 # The scripts of the module item template and the release-package script are repo-only (template.json leaves them and their tests out
 # of every generated project), so they are tested here, in one step, and only by a full run: add-module.test.sh takes about 5 minutes,
 # which --generate-only must not pay.
-step "Running the repo-only script tests (static-rules, module-anchors, module-template-files, add-module, release-package, resolve-compat-versions: about 6 minutes)"
-for repo_test in static-rules module-anchors module-template-files add-module release-package resolve-compat-versions; do
-  bash "$repo_root/build/scripts/tests/$repo_test.test.sh"
-done
+# --from-release skips them: they test the checkout, and the check is about a published release.
+if [[ "$from_release" != "true" ]]; then
+  step "Running the repo-only script tests (static-rules, module-anchors, module-template-files, add-module, release-package, resolve-compat-versions: about 6 minutes)"
+  for repo_test in static-rules module-anchors module-template-files add-module release-package resolve-compat-versions; do
+    bash "$repo_root/build/scripts/tests/$repo_test.test.sh"
+  done
+fi
 
 cd "$out"
-if [[ "$all_on" == "true" ]]; then
+if [[ "$from_release" == "true" ]]; then
+  # An older release's own lock files, and the ones a switch-off leaves to the first restore, are what that release shipped: they are
+  # not asserted here (the module step below restores in locked mode once the module's projects have their lock files).
+  step "Restoring $project_name (plain restore: the lock files of release $release_version are not asserted)"
+  dotnet restore
+elif [[ "$all_on" == "true" ]]; then
   step "Restoring (locked mode) and checking the Windows path-length guard in $project_name"
   dotnet restore --locked-mode
 else
@@ -626,16 +676,26 @@ else
   dotnet restore --locked-mode
   step "Checking the Windows path-length guard in $project_name"
 fi
-bash "$repo_root/build/scripts/path-guard-check.sh" "$out"
+if [[ "$from_release" != "true" ]]; then
+  bash "$repo_root/build/scripts/path-guard-check.sh" "$out"
+fi
 
 if [[ -n "$add_module" ]]; then
   # The restore above checked the lock files the template ships, so the module is added after it: the item template's post-action runs
   # a plain restore that gives the new projects their lock files and rewrites the ones that gain a project reference.
   # `dotnet new install .` registered the item template (templates/modulith-module) together with the solution template, in the same
   # private hive, so no second install is needed; the call below fails when it is not there.
+  # With --from-release the hive holds the published package, whose item template is the old one; the checkout's goes into a second
+  # hive (both packages' item templates have the identity Modulith.Module.Templates), and that hive is used for the module.
   # --allow-scripts yes is required: without a flag a non-interactive run asks for the post-action's permission in a loop for ever.
   # No -o: an item template writes into the current directory, which is the project root here.
-  module_options=(-n "$add_module" --prefix "$project_name" --allow-scripts yes --debug:custom-hive "$hive")
+  module_hive="$hive"
+  if [[ "$from_release" == "true" ]]; then
+    step "Installing the checkout's item template into a second private hive ($hive_checkout)"
+    (cd "$repo_root" && dotnet new install . --force --debug:custom-hive "$hive_checkout")
+    module_hive="$hive_checkout"
+  fi
+  module_options=(-n "$add_module" --prefix "$project_name" --allow-scripts yes --debug:custom-hive "$module_hive")
   if [[ "$module_contracts" == "true" ]]; then module_options+=(--contracts true); fi
   step "Adding the module $add_module (contracts=$module_contracts) with the item template"
   dotnet new modulith-module "${module_options[@]}"
