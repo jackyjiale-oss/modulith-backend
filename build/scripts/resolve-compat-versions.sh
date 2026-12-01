@@ -41,7 +41,10 @@ else
   [[ -f "$index" ]] || fail "the version index file '$index' does not exist."
   text="$(cat "$index")"
 fi
-[[ "$text" == *'"versions"'* ]] || fail "the index is not a version list (no \"versions\" member); an error page or an empty body?"
+# The flat container's list is {"versions":["1.0.0",...]}: require the member and its array, not just the word, so a page that merely
+# mentions "versions" cannot read as "no release" ([], which means skip).
+versions_member='"versions"[[:space:]]*:[[:space:]]*\['
+[[ "$text" =~ $versions_member ]] || fail "the index is not a version list (no \"versions\" array); an error page or an empty body?"
 
 # Stable versions of this major, oldest first, each once.
 versions="$(printf '%s\n' "$text" | grep -oE "\"$major\.[0-9]+\.[0-9]+\"" | tr -d '"' | sort -t. -k1,1n -k2,2n -k3,3n -u || true)"
