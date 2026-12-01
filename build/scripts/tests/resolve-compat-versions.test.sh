@@ -82,6 +82,29 @@ fail_expect "an empty index file" "versions" --props "$tmp_root/Version.props" -
 
 fail_expect "an index file that does not exist" "index" --props "$tmp_root/Version.props" --index "$tmp_root/missing.json"
 
+# The index must hold a "versions" array, not merely the word: a page that mentions it would otherwise read as "no release" ([]),
+# which means skip and looks like a pass.
+printf '<html><body>The "versions" service is down for maintenance.</body></html>\n' > "$tmp_root/mentions.json"
+fail_expect "an HTML page that mentions \"versions\"" "versions" --props "$tmp_root/Version.props" --index "$tmp_root/mentions.json"
+
+printf '{"versions": "1.0.0"}\n' > "$tmp_root/not-array.json"
+fail_expect "a versions member that is not an array" "versions" --props "$tmp_root/Version.props" --index "$tmp_root/not-array.json"
+
+# Controls that must keep working: the flat container's real, minified shape, and an empty array (a major with no release: skip).
+printf '{"versions":["1.0.0-rc.1","1.0.0","1.1.0"]}' > "$tmp_root/minified.json"
+run_script --props "$tmp_root/Version.props" --index "$tmp_root/minified.json"
+if [[ "$actual_out" != '["1.0.0","1.1.0"]' || "$actual_status" != "0" ]]; then
+  echo "FAIL: the minified index: expected [\"1.0.0\",\"1.1.0\"] (exit 0), got '$actual_out' (exit $actual_status): $actual_err" >&2
+  failures=$((failures + 1))
+fi
+
+printf '{"versions":[]}' > "$tmp_root/empty-array.json"
+run_script --props "$tmp_root/Version.props" --index "$tmp_root/empty-array.json"
+if [[ "$actual_out" != '[]' || "$actual_status" != "0" ]]; then
+  echo "FAIL: an empty versions array: expected [] (exit 0), got '$actual_out' (exit $actual_status): $actual_err" >&2
+  failures=$((failures + 1))
+fi
+
 # Usage: an unknown argument exits 2.
 run_script --bogus
 if [[ "$actual_status" != "2" ]]; then
