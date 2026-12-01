@@ -43,7 +43,8 @@
 # With no arguments it generates with every switch on, builds and runs the unit and architecture tests.
 #
 # A full run also runs the repo-only script tests (build/scripts/tests/static-rules.test.sh, module-anchors.test.sh,
-# module-template-files.test.sh, add-module.test.sh, release-package.test.sh and resolve-compat-versions.test.sh; add-module takes
+# module-template-files.test.sh, add-module.test.sh, release-package.test.sh, resolve-compat-versions.test.sh and
+# template-smoke-args.test.sh; add-module takes
 # about 5 minutes) in one step,
 # "Running the repo-only script tests".
 #
@@ -345,6 +346,7 @@ for forbidden in \
   build/scripts/tests/release-package.test.sh \
   build/scripts/resolve-compat-versions.sh \
   build/scripts/tests/resolve-compat-versions.test.sh \
+  build/scripts/tests/template-smoke-args.test.sh \
   build/scripts/tests/static-rules.test.sh \
   templates \
   .github/workflows/template-matrix.yml \
@@ -635,8 +637,8 @@ fi
 # which --generate-only must not pay.
 # --from-release skips them: they test the checkout, and the check is about a published release.
 if [[ "$from_release" != "true" ]]; then
-  step "Running the repo-only script tests (static-rules, module-anchors, module-template-files, add-module, release-package, resolve-compat-versions: about 6 minutes)"
-  for repo_test in static-rules module-anchors module-template-files add-module release-package resolve-compat-versions; do
+  step "Running the repo-only script tests (static-rules, module-anchors, module-template-files, add-module, release-package, resolve-compat-versions, template-smoke-args: about 6 minutes)"
+  for repo_test in static-rules module-anchors module-template-files add-module release-package resolve-compat-versions template-smoke-args; do
     bash "$repo_root/build/scripts/tests/$repo_test.test.sh"
   done
 fi
