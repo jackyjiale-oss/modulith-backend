@@ -189,10 +189,15 @@ if [[ "$from_release" == "true" ]]; then
   package_path="$tmp/release/modulith.backend.templates.$release_version.nupkg"
   step "Downloading Modulith.Backend.Templates $release_version from nuget.org"
   mkdir -p "$tmp/release"
-  # A missing version (404) is retried too: a release that was published seconds ago can lag in the flat container.
-  curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors --output "$package_path" "$release_url" \
+  # A missing version (404) is retried too: a release that was published seconds ago can lag in the flat container. No --retry-delay:
+  # curl then doubles its pause (1, 2, 4, 8, 16 seconds), the "growing pauses" of the design.
+  curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "$package_path" "$release_url" \
     || { echo "FAIL: Modulith.Backend.Templates $release_version could not be downloaded from $release_url" >&2; exit 1; }
   [[ -s "$package_path" ]] || { echo "FAIL: the download of Modulith.Backend.Templates $release_version from $release_url is empty" >&2; exit 1; }
+  # A body that ends early without curl noticing, or one that is not a package, would otherwise fail inside `dotnet new install` with
+  # that tool's own text; this names the version and the URL.
+  unzip -tq "$package_path" > /dev/null 2>&1 \
+    || { echo "FAIL: the download of Modulith.Backend.Templates $release_version from $release_url is not a valid package (truncated?)" >&2; exit 1; }
   step "Installing the template from the release $release_version (private hive $hive)"
   dotnet new install "$package_path" --force --debug:custom-hive "$hive"
 elif [[ "$from_package" == "true" ]]; then

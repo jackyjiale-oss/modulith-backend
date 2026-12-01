@@ -35,7 +35,7 @@ major="$(sed -n 's:.*<Version>\([0-9][0-9]*\)\.[0-9][0-9]*\.[0-9][0-9]*[^<]*</Ve
 [[ -n "$major" ]] || fail "no <Version> of the form x.y.z in Version.props '$props'."
 
 if [[ "$index" =~ ^https?:// ]]; then
-  text="$(curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors "$index")" \
+  text="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors "$index")" \
     || fail "the version index could not be fetched from $index."
 else
   [[ -f "$index" ]] || fail "the version index file '$index' does not exist."
