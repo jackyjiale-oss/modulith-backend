@@ -15,6 +15,9 @@
 #      actions/setup-dotnet step with cache: true carries that limit too. A generated project skips the template-only step, so
 #      nothing restores packages, and setup-dotnet's post-job cache save then fails the job because ~/.nuget/packages does not
 #      exist (seen on the first CI run of a generated project, 2026-11-28).
+#   5. .dockerignore keeps local settings overrides out of the image: it lists **/appsettings.*.json (a developer's
+#      appsettings.Local.json or appsettings.Production.json would otherwise be copied by COPY src/ and published), and it does not
+#      exclude appsettings.json, the one settings file the image needs.
 #
 # Usage: bash build/scripts/tests/static-rules.test.sh   (from any directory)
 set -euo pipefail
@@ -230,6 +233,54 @@ found="$(uncached_restore_in_template_jobs "$tmp/good-cache.yml")"
 found="$(cd "$repo_root" && uncached_restore_in_template_jobs .github/workflows/*.yml)"
 [[ -z "$found" ]] ||
   fail "setup-dotnet caches in a job whose restore only runs in the template repository (give it the same if:):"$'\n'"$found"
+
+# dockerignore_problems <file>: prints one line per problem with a .dockerignore (see rule 5). A pattern is read without a leading
+# **/ or /; comment, blank and negated (!) lines are skipped.
+dockerignore_problems() {
+  local file="$1" line pattern has_overrides=0 excludes_base=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    if [[ -z "$line" || "$line" == \#* || "$line" == '!'* ]]; then
+      continue
+    fi
+    pattern="${line#\*\*/}"
+    pattern="${pattern#/}"
+    if [[ "$pattern" == 'appsettings.*.json' ]]; then
+      has_overrides=1
+    fi
+    case "$pattern" in
+      'appsettings.json' | 'appsettings*' | 'appsettings*.json') excludes_base=1 ;;
+    esac
+  done < "$file"
+  if ((has_overrides == 0)); then
+    echo "$file: no **/appsettings.*.json line, so a local appsettings override would be copied into the image"
+  fi
+  if ((excludes_base == 1)); then
+    echo "$file: a line excludes appsettings.json, which the image needs"
+  fi
+  return 0
+}
+
+# Rule 5, proven on scratch files.
+printf '%s\n' '.git' '**/appsettings.Development.json' > "$tmp/dockerignore-narrow"
+found="$(dockerignore_problems "$tmp/dockerignore-narrow")"
+[[ "$found" == *"no **/appsettings.*.json line"* ]] ||
+  fail "the dockerignore rule accepted a file that excludes only appsettings.Development.json; it printed: $found"
+printf '%s\n' '.git' '**/appsettings.*.json' '**/appsettings*.json' > "$tmp/dockerignore-too-wide"
+found="$(dockerignore_problems "$tmp/dockerignore-too-wide")"
+[[ "$found" == *"excludes appsettings.json"* ]] ||
+  fail "the dockerignore rule accepted a pattern that also excludes appsettings.json; it printed: $found"
+printf '%s\n' '# a comment about appsettings.json' '.git' '' '**/appsettings.*.json' '!keep.json' > "$tmp/dockerignore-good"
+found="$(dockerignore_problems "$tmp/dockerignore-good")"
+[[ -z "$found" ]] || fail "the dockerignore rule rejected a file that excludes the overrides and keeps appsettings.json: $found"
+
+# Rule 5 on the real file.
+if [[ -f "$repo_root/.dockerignore" ]]; then
+  found="$(dockerignore_problems "$repo_root/.dockerignore")"
+  [[ -z "$found" ]] || fail "a local settings override could reach the image, or the image loses appsettings.json:"$'\n'"$found"
+else
+  fail "no .dockerignore at the repository root"
+fi
 
 if ((failures > 0)); then
   echo "static-rules: $failures failure(s)" >&2
