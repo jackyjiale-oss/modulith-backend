@@ -256,6 +256,33 @@ jobs:
           Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
           Invoke-ScriptAnalyzer -Path build/scripts -Recurse -Severity Warning,Error -EnableExit
 
+  # The same Pester tests on a Windows runner, under Windows PowerShell 5.1 (the shell of an IIS server): the Ubuntu `scripts` job
+  # skips the test that runs a real robocopy and never runs the script on 5.1. Not a required check (docs/repository-management.md,
+  # Section 3); a Windows runner costs more minutes than an Ubuntu one. Pester is pinned like the `scripts` job (MIT). The runner
+  # image may ship another Pester, so the pinned one is installed over it (-SkipPublisherCheck) and imported explicitly.
+  scripts-windows:
+    name: scripts-windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Pester
+        shell: powershell
+        run: |
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+          Install-Module -Name Pester -RequiredVersion 5.9.1 -Scope CurrentUser -Force -SkipPublisherCheck
+
+      - name: Pester on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          Import-Module Pester -RequiredVersion 5.9.1
+          Invoke-Pester -Path build/scripts/tests -CI
+
   # Every workflow file: syntax, expressions, the job graph and the shell of each `run` (shellcheck ships in the image).
   # The image tag is pinned (rhysd/actionlint, MIT); Dependabot does not see a tag in a `run`, so raise it by hand.
   actionlint:
