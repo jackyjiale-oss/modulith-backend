@@ -161,6 +161,38 @@ public sealed class PhoneVerificationCodePersistenceTests(IntegrationTestWebAppF
         (await Codes().TryConsumeAsync(invalidated.Id, Now, Ct)).ShouldBeFalse();
     }
 
+    // A confirmation whose own save failed releases the code it consumed, so the user can confirm with it before it expires.
+    [Fact]
+    public async Task A_released_code_is_pending_again_and_can_be_consumed_again()
+    {
+        var user = NewUser("alice@example.com");
+        var code = PhoneVerificationCode.Issue(user.Id, PhoneCodePurpose.Verify, Number, "042137", "protected", Lifetime, Now);
+        await SaveAsync(user, code);
+        (await Codes().TryConsumeAsync(code.Id, Now, Ct)).ShouldBeTrue();
+        (await Codes().GetPendingAsync(user.Id, PhoneCodePurpose.Verify, Now, Ct)).ShouldBeNull();
+
+        (await Codes().TryReleaseAsync(code.Id, Now, Ct)).ShouldBeTrue();
+
+        (await Codes().GetPendingAsync(user.Id, PhoneCodePurpose.Verify, Now, Ct)).ShouldNotBeNull().Id.ShouldBe(code.Id);
+        (await Codes().TryConsumeAsync(code.Id, Now, Ct)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_release_only_undoes_the_consume_it_names()
+    {
+        var user = NewUser("alice@example.com");
+        var code = PhoneVerificationCode.Issue(user.Id, PhoneCodePurpose.Verify, Number, "042137", "protected", Lifetime, Now);
+        await SaveAsync(user, code);
+
+        // Nothing consumed yet: nothing to release.
+        (await Codes().TryReleaseAsync(code.Id, Now, Ct)).ShouldBeFalse();
+
+        // Consumed by another request at another moment: left consumed.
+        (await Codes().TryConsumeAsync(code.Id, Now.AddSeconds(5), Ct)).ShouldBeTrue();
+        (await Codes().TryReleaseAsync(code.Id, Now, Ct)).ShouldBeFalse();
+        (await Codes().GetPendingAsync(user.Id, PhoneCodePurpose.Verify, Now, Ct)).ShouldBeNull();
+    }
+
     public override async ValueTask DisposeAsync()
     {
         foreach (var scope in _scopes)
