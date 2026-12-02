@@ -164,6 +164,7 @@ public static class NotificationsModule
             .Bind(configuration.GetSection(TwilioOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<TwilioOptions>>(new TwilioOptionsValidation(enabled));
+        services.AddHostedService<PhoneWithoutSmsCheck>();
 
         if (!enabled)
         {
