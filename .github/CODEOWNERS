@@ -1,0 +1,12 @@
+# Code owners. GitHub reads this file from .github/CODEOWNERS.
+#
+# A pull request is scanned with its own .gitleaks.toml (ADR 0033), and the workflows run with the repository's permissions, so these
+# are the files a pull request could weaken to get itself past the checks. A change to them asks the repository owner for a review.
+# It becomes a required review only when the protection of main turns on "Require review from Code Owners"
+# (docs/repository-management.md, Section 3, phase 3); until then it only requests the review.
+#
+# Repository-only: .template.config/template.json leaves this file out of generated projects, whose owners differ. A project
+# writes its own (docs/deployment/production-checklist.md).
+
+/.gitleaks.toml @jackyjiale-oss
+/.github/ @jackyjiale-oss
