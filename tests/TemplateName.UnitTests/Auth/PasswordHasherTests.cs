@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using TemplateName.Modules.Auth;
 using TemplateName.Modules.Auth.Application.Abstractions;
 using TemplateName.Modules.Auth.Infrastructure.Security;
 
@@ -9,9 +12,17 @@ public sealed class PasswordHasherTests
 {
     private const string Password = "correct horse battery staple";
 
-    // A low count keeps the unit tests fast; the default (production) count is used by the first test.
+    // A low count keeps the unit tests fast; the Identity default count is used by the first test.
     private static Pbkdf2PasswordHasher HasherWith(int iterationCount) =>
         new(Options.Create(new PasswordHasherOptions { IterationCount = iterationCount }));
+
+    // The hasher exactly as the module registers it, with the iteration count the module configures.
+    private static ServiceProvider ProductionProvider()
+    {
+        var services = new ServiceCollection();
+        AuthModule.AddPasswordHashing(services);
+        return services.BuildServiceProvider();
+    }
 
     [Fact]
     public void Hash_then_Verify_succeeds()
@@ -21,6 +32,30 @@ public sealed class PasswordHasherTests
         var hash = hasher.Hash(Password);
 
         hasher.Verify(hash, Password).ShouldBe(PasswordVerification.Success);
+    }
+
+    [Fact]
+    public void The_production_registration_hashes_with_PBKDF2_HMAC_SHA512_at_210000_iterations()
+    {
+        using var provider = ProductionProvider();
+
+        var hash = Convert.FromBase64String(provider.GetRequiredService<IPasswordHasher>().Hash(Password));
+
+        // The Identity V3 header: a format marker, then the PRF and the iteration count, each a big-endian uint32.
+        hash[0].ShouldBe((byte)0x01);
+        BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(1, 4)).ShouldBe(2u); // KeyDerivationPrf.HMACSHA512
+        BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(5, 4)).ShouldBe(210_000u);
+    }
+
+    [Fact]
+    public void A_hash_made_at_the_old_100000_count_still_verifies_and_asks_for_rehash()
+    {
+        var oldHash = HasherWith(100_000).Hash(Password);
+        using var provider = ProductionProvider();
+        var hasher = provider.GetRequiredService<IPasswordHasher>();
+
+        hasher.Verify(oldHash, Password).ShouldBe(PasswordVerification.SuccessRehashNeeded);
+        hasher.Verify(oldHash, "not the password").ShouldBe(PasswordVerification.Failed);
     }
 
     [Fact]
