@@ -27,7 +27,7 @@ Modulith is a `dotnet new` template for production-ready backends: an ASP.NET Co
 
 ## Status
 
-Version 1.0 (released 2026-11-30): Plan 1 (foundation and core baseline), Plan 2 (the Auth module), Plan 3 (notifications), Plan 4 (two-step verification) and Plan 5 (platform services: cleanup jobs, optional Redis, HTTP resilience), Plan 5b (the Audit module), Plan 5c (the API and database versioning policy), social login (Google, Apple, Microsoft, Facebook and a generic OpenID Connect provider), the push and SMS channels, phone-number sign-in, delivery (Plan 6: the container image and the deployment pipeline), production hardening and packaging (Plan 7: the template switches, the module template and the NuGet package) are implemented. The package is on nuget.org (`1.0.0`). What a major version protects, and what it does not, is [ADR 0043](docs/adr/0043-version-1-0-and-what-the-package-promises.md). The Malay and Simplified Chinese text was reviewed by native speakers on 2026-11-30; a string added later follows [`CONTRIBUTING.md`](CONTRIBUTING.md), Section 5.
+Version 1.0 (released 2026-11-30): Plan 1 (foundation and core baseline), Plan 2 (the Auth module), Plan 3 (notifications), Plan 4 (two-step verification) and Plan 5 (platform services: cleanup jobs, optional Redis, HTTP resilience), Plan 5b (the Audit module), Plan 5c (the API and database versioning policy), social login (Google, Apple, Microsoft, Facebook and a generic OpenID Connect provider), the push and SMS channels, phone-number sign-in, delivery (Plan 6: the container image and the deployment pipeline), production hardening and packaging (Plan 7: the template switches, the module template and the NuGet package) are implemented. The package is on nuget.org (stable since `1.0.0`). What a major version protects, and what it does not, is [ADR 0043](docs/adr/0043-version-1-0-and-what-the-package-promises.md). The Malay and Simplified Chinese text was reviewed by native speakers on 2026-11-30; a string added later follows [`CONTRIBUTING.md`](CONTRIBUTING.md), Section 5.
 
 ## Prerequisites
 
@@ -51,7 +51,7 @@ Install the package [`Modulith.Backend.Templates`](https://www.nuget.org/package
 dotnet new install Modulith.Backend.Templates
 ```
 
-It holds both templates: `modulith-backend` (the whole solution) and `modulith-module` (one more module for a generated project). Without a version, the command installs the newest stable version (`1.0.0`). To install one exact version, name it after an `@`:
+It holds both templates: `modulith-backend` (the whole solution) and `modulith-module` (one more module for a generated project). Without a version, the command installs the newest stable version. To install one exact version, name it after an `@`:
 
 ```bash
 dotnet new install Modulith.Backend.Templates@1.0.0
