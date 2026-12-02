@@ -59,7 +59,7 @@ public static class AuthModule
     /// the factor verifier, the recovery-code issuer and the MFA change effects), step-up (<c>Auth:StepUp</c> and its policy),
     /// social login's configuration (<c>Auth:External</c>, the provider catalog and the <c>oidc-discovery</c> and <c>facebook-graph</c> HTTP clients)
     /// and proof verification (the ID token verifier, the nonce replay guard and <c>IExternalIdentityVerifier</c>),
-    /// the retention of time-bound rows (<c>Auth:Retention</c>) with the six recurring cleanup jobs that enforce it, and the Data Protection
+    /// the retention of time-bound rows (<c>Auth:Retention</c>) with the seven recurring cleanup jobs that enforce it, and the Data Protection
     /// key ring stored in <c>auth.DataProtectionKeys</c>, wrapped with the certificate of <c>Auth:DataProtection</c>, which the host
     /// refuses to start without outside Development and Testing (<c>KeyRingStartupCheck</c>). Call it after
     /// <c>AddInfrastructureCommon</c> and before <c>AddApplicationDecorators</c>.
@@ -303,7 +303,9 @@ public static class AuthModule
     /// it covers: <c>AuthVerificationCodesCleanup</c> and <c>AuthMfaChallengesCleanup</c> hourly, <c>AuthRefreshTokensCleanup</c>,
     /// <c>AuthSessionsCleanup</c>, <c>AuthTrustedDevicesCleanup</c>, <c>AuthPhoneVerificationCodesCleanup</c> and <c>AuthAuditLogsCleanup</c>
     /// daily (the last is off until
-    /// <c>Auth:Retention:AuditLogs</c> is set). Requires <c>AddInfrastructureCommon</c>, which registers the scheduler and the batch settings.
+    /// <c>Auth:Retention:AuditLogs</c> is set), and <c>PhoneRetentionCheck</c>, a start-up warning when the phone routes are on and the
+    /// phone code cleanup is off or longer than a week. Requires <c>AddInfrastructureCommon</c>, which registers the scheduler and the batch
+    /// settings.
     /// </summary>
     internal static void AddRetention(IServiceCollection services, IConfiguration configuration)
     {
@@ -319,6 +321,7 @@ public static class AuthModule
         services.AddRecurringJob<TrustedDevicesCleanupJob>();
         services.AddRecurringJob<AuditLogsCleanupJob>();
         services.AddRecurringJob<PhoneVerificationCodesCleanupJob>();
+        services.AddHostedService<PhoneRetentionCheck>();
     }
 
     /// <summary>
