@@ -322,7 +322,8 @@ public sealed class PhoneSignInTests(IntegrationTestWebAppFactory factory) : Int
         using var right = await PostAsync(client, VerifyRoute, new { phoneNumber = Number, code });
         right.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        (await DatabaseTextScanner.ColumnsContainingAsync(Factory.Services, [code], Ct)).ShouldBeEmpty();
+        // As a token of its own: a random 6-digit code also occurs inside GUIDs, timestamps and JSON escapes (see DatabaseTextScannerTokenTests).
+        (await DatabaseTextScanner.ColumnsContainingTokenAsync(Factory.Services, [code], Ct)).ShouldBeEmpty();
         logs.Entries.ShouldNotBeEmpty();
         logs.Entries.ShouldAllBe(entry => !entry.Contains(code, StringComparison.Ordinal) && !entry.Contains("60123456789", StringComparison.Ordinal));
     }
