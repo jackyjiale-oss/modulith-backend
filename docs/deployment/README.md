@@ -25,7 +25,7 @@ What was and was not run: the workflows, the Dockerfile and the scripts were wri
 | `cd.yml` | push to `main`, `workflow_call`, `workflow_dispatch` | Calls `ci.yml`, then builds, verifies and deploys the image. |
 | `release.yml` | push to `main` | release-please; when it creates a release it calls `cd.yml` with `release: true`. |
 
-The `container` job builds `build/docker/Dockerfile` and runs `build/scripts/container-verify.sh` on it (a throwaway SQL Server, `migrate` twice, start in Production, wait for the image's own `HEALTHCHECK`, `GET /health/ready`, assert a non-root user). Every pull request does this, so a regression in the Dockerfile or in `migrate` fails the pull request, not the release. The `scripts` job runs the Pester tests of the IIS script, PSScriptAnalyzer and the tests of the two maintenance scripts (`build/scripts/tests/maintenance-scripts.test.sh`, against throwaway git repositories); `actionlint` lints every workflow.
+The `container` job builds `build/docker/Dockerfile` and runs `build/scripts/container-verify.sh` on it (a throwaway SQL Server, `migrate` twice, start in Production, wait for the image's own `HEALTHCHECK`, `GET /health/ready`, assert a non-root user). Every pull request does this, so a regression in the Dockerfile or in `migrate` fails the pull request, not the release. The `scripts` job runs the Pester tests of the IIS script, PSScriptAnalyzer and the tests of the two maintenance scripts (`build/scripts/tests/maintenance-scripts.test.sh`, against throwaway git repositories). The `scripts-windows` job runs the same Pester tests under Windows PowerShell 5.1 on a Windows runner, including the one that runs the real `robocopy`; `actionlint` lints every workflow.
 
 ### `cd.yml`
 
@@ -139,7 +139,7 @@ Add the checks to the required list once they have run at least once: `build-tes
 |---|---|---|---|
 | gitleaks | 8.30.1 (and a SHA-256) | `gitleaks.yml` | MIT |
 | actionlint | 1.7.12 (the image tag) | `ci.yml`, job `actionlint` | MIT |
-| Pester | 5.9.1 | `ci.yml`, job `scripts` | MIT |
+| Pester | 5.9.1 | `ci.yml`, jobs `scripts` and `scripts-windows` | MIT |
 | PSScriptAnalyzer | 1.25.0 | `ci.yml`, job `scripts` | MIT |
 
 Dependabot sees the actions and the Dockerfile's base images, not these four; raise them by hand. The build stage of the image uses `sdk:10.0`, a moving tag (`global.json` pins the SDK inside it), and NuGet Audit runs in the restore, so a newly disclosed advisory can fail the image build with no code change.

@@ -76,6 +76,10 @@ Describe 'deploy-iis.ps1 as a script' {
 
     It 'runs the deployment when it is executed, and exits 1 naming the missing parameters' {
         $shell = (Get-Process -Id $PID).Path
+        # The Actions runner runs a step with $ErrorActionPreference = 'stop'. Under Windows PowerShell 5.1 that turns a line the child
+        # writes to stderr, captured with 2>&1, into a terminating error before the exit code is read; here the child's error is the
+        # thing under test. The same line in the two tests below.
+        $ErrorActionPreference = 'Continue'
         $output = & $shell -NoProfile -NonInteractive -File $script:ScriptPath 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 1
         $output | Should -Match 'PublishPath'
@@ -118,6 +122,7 @@ if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }
 "@
 
         $shell = (Get-Process -Id $PID).Path
+        $ErrorActionPreference = 'Continue' # see the first test of this Describe
         $output = & $shell -NoProfile -NonInteractive -Command ". '$step'" 2>&1 | Out-String
 
         $LASTEXITCODE | Should -Be $Expected -Because $output
@@ -160,6 +165,7 @@ if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }
 "@
 
         $shell = (Get-Process -Id $PID).Path
+        $ErrorActionPreference = 'Continue' # see the first test of this Describe
         $output = & $shell -NoProfile -NonInteractive -Command ". '$step'" 2>&1 | Out-String
 
         $LASTEXITCODE | Should -Be 0 -Because $output
