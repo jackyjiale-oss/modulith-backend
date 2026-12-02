@@ -1382,7 +1382,7 @@ Every `Auth:Retention` key is a `TimeSpan`: a row goes only when strictly older 
 
 The permission cache lifetime is fixed at 30 seconds (`PermissionCache.Lifetime`, ADR 0016) and has no setting.
 
-The PBKDF2 iteration count has no setting of the module: it is Identity's default (`PasswordHasherOptions.IterationCount`, ADR 0014). Only the integration test factory lowers it, through `Configure<PasswordHasherOptions>`.
+The PBKDF2 iteration count has no setting of the module: it is the constant `Pbkdf2PasswordHasher.IterationCount` (210 000 iterations of PBKDF2-HMAC-SHA512, OWASP's figure; Identity's own default is 100 000), which `AuthModule.AddPasswordHashing` sets on `PasswordHasherOptions.IterationCount` (ADR 0014). Only the integration test factory lowers it, through `Configure<PasswordHasherOptions>`. A hash made with a lower count (before 2026-12-02 every hash used 100 000) still verifies and is stored again at the account's next successful sign-in.
 
 ## Data
 
@@ -1533,7 +1533,7 @@ What the module deliberately leaves out, or only approximates. Each is a trade-o
 **Passwords and enumeration**
 
 - Passwords are **not Unicode-normalized** and their length counts UTF-16 code units, in register, login, reset and change alike (Ruling R14). The same password typed in two normalization forms (`é` as one character or as `e` plus an accent) is two different passwords, and an emoji counts as two toward `MaxLength`. Adding normalization later needs a hash-version bump.
-- Login does one verification on every path, but an account whose stored hash was made with a lower PBKDF2 cost than today's verifies **faster** than the dummy hash used for unknown emails, until its next successful sign-in rehashes it. That can only happen after the iteration count is raised, and only for accounts that have not signed in since; see [Login and current user](#login-and-current-user).
+- Login does one verification on every path, but an account whose stored hash was made with a lower PBKDF2 cost than today's verifies **faster** than the dummy hash used for unknown emails, until its next successful sign-in rehashes it. That happens after the iteration count is raised (it was, from 100 000 to 210 000, on 2026-12-02), and only for accounts that have not signed in since; see [Login and current user](#login-and-current-user).
 - Resend and forgot do no hashing, but a known address costs a few more queries (and, for a new link, one Data Protection encryption) than an unknown one: a difference of milliseconds. A known account's failed login also runs one more `UPDATE` than an unknown one. See [Registration](#registration) and [Passwords](#passwords).
 - Two registrations (or administrator creates) of the same **new** address at the same moment: one wins and the others answer as for a known address (409 `auth.email_taken` for the administrator), but EF Core still logs each refused insert at Error level with the address inside SQL Server's message ([Data](#data)).
 - Two simultaneous forgots can leave two live reset links; a successful reset or change invalidates every pending one ([Passwords](#passwords)).

@@ -223,7 +223,7 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
             services.AddSingleton<INotificationTypeSource, DeliveryTestTypeSource>();
             //#endif
 
-            // Production keeps the Identity default iteration count and has no setting for it; tests hash far more often.
+            // Production uses the module's fixed 210,000 iterations and has no setting for it; tests hash far more often.
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = TestPasswordHashIterations);
             services.AddModuleDbContext<TestDbContext>(TestDbContext.Schema, PersistenceTestsConnectionStringName, includeInMigrations: false);
 

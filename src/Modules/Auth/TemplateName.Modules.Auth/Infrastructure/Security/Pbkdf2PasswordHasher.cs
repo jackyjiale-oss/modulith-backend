@@ -6,11 +6,17 @@ namespace TemplateName.Modules.Auth.Infrastructure.Security;
 
 /// <summary>
 /// PBKDF2 hashing through the ASP.NET Core Identity <see cref="PasswordHasher{TUser}"/> (ADR 0014): a random salt per hash, the
-/// algorithm and iteration count inside the hash. The iteration count comes from <see cref="PasswordHasherOptions"/>;
-/// this module adds no setting for it.
+/// algorithm and iteration count inside the hash. The module sets the count on <see cref="PasswordHasherOptions"/> to
+/// <see cref="IterationCount"/> and adds no setting for it.
 /// </summary>
 internal sealed class Pbkdf2PasswordHasher : IPasswordHasher
 {
+    /// <summary>
+    /// The PBKDF2-HMAC-SHA512 work factor for new hashes: OWASP's figure for this algorithm (210,000, the Password Storage Cheat Sheet),
+    /// up from Identity's default of 100,000 (ADR 0014).
+    /// </summary>
+    internal const int IterationCount = 210_000;
+
     private static readonly HashSubject Subject = new();
 
     private readonly IPasswordHasher<HashSubject> _inner;

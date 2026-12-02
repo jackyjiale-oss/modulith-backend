@@ -102,7 +102,7 @@ public static class AuthModule
             .Bind(configuration.GetSection(PasswordOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        AddPasswordHashing(services);
         services.AddSingleton<ISecureTokenService, SecureTokenService>();
         services.AddExternalHttpClient(HibpBreachedPasswordChecker.HttpClientName, ResiliencePipelines.Hibp);
         services.AddSingleton<IBreachedPasswordChecker, HibpBreachedPasswordChecker>();
@@ -296,6 +296,17 @@ public static class AuthModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<IPhoneVerificationCodeRepository, PhoneVerificationCodeRepository>();
+    }
+
+    /// <summary>
+    /// Registers the password hasher (PBKDF2-HMAC-SHA512, ADR 0014) with the work factor of <see cref="Pbkdf2PasswordHasher.IterationCount"/>,
+    /// which is a constant and not a setting. A hash made with a lower count still verifies and is rehashed at the next sign-in.
+    /// </summary>
+    internal static void AddPasswordHashing(IServiceCollection services)
+    {
+        services.Configure<Microsoft.AspNetCore.Identity.PasswordHasherOptions>(
+            options => options.IterationCount = Pbkdf2PasswordHasher.IterationCount);
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
     }
 
     /// <summary>
