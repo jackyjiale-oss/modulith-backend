@@ -49,6 +49,8 @@ public sealed class NotificationsMetricsTests : IDisposable
     [InlineData(nameof(NotificationChannel.InApp), nameof(DeliveryResult.Retry), "in_app", "retry")]
     [InlineData(nameof(NotificationChannel.Email), nameof(DeliveryResult.DeadLettered), "email", "dead_lettered")]
     [InlineData(nameof(NotificationChannel.InApp), nameof(DeliveryResult.Expired), "in_app", "expired")]
+    [InlineData(nameof(NotificationChannel.Sms), nameof(DeliveryResult.Sent), "sms", "sent")]
+    [InlineData(nameof(NotificationChannel.Push), nameof(DeliveryResult.Sent), "push", "sent")]
     public void Delivery_counts_the_result_and_records_the_duration_by_channel(string channel, string result, string channelTag, string resultTag)
     {
         _sut.RecordDelivery(Enum.Parse<NotificationChannel>(channel), Enum.Parse<DeliveryResult>(result), TimeSpan.FromMilliseconds(12.5));
@@ -63,6 +65,22 @@ public sealed class NotificationsMetricsTests : IDisposable
         timed.Unit.ShouldBe("ms");
         timed.Value.ShouldBe(12.5);
         timed.Tags.ShouldBe([new KeyValuePair<string, object?>("channel", channelTag)]);
+    }
+
+    // A channel added to the enum without a tag value would be counted as "unknown", which dashboards and alerts cannot tell apart
+    // (Push was, until this test).
+    [Fact]
+    public void Every_channel_has_a_tag_value_of_its_own()
+    {
+        foreach (var channel in Enum.GetValues<NotificationChannel>())
+        {
+            _measurements.Clear();
+
+            _sut.RecordDelivery(channel, DeliveryResult.Sent, TimeSpan.Zero);
+
+            var tags = _measurements.ShouldHaveSingleItem().Tags;
+            tags.Any(tag => tag.Key == "channel" && Equals(tag.Value, "unknown")).ShouldBeFalse($"channel {channel} is tagged unknown");
+        }
     }
 
     public void Dispose()
