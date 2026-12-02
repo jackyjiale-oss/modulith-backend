@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using TemplateName.Application.Common.Identity;
 using TemplateName.Modules.Auth.Application.Abstractions;
 using TemplateName.Modules.Auth.Application.Phone;
@@ -158,6 +159,32 @@ public sealed class ConfirmPhoneCommandHandlerTests
         var result = await _sut.HandleAsync(new ConfirmPhoneCommand(Code), Ct);
 
         result.Error.ShouldBe(PhoneErrors.PhoneNumberTaken);
+        // A refusal is an answer, not a failure: the code stays used, as documented.
+        await _codes.DidNotReceiveWithAnyArgs().TryReleaseAsync(default, default, Ct);
+    }
+
+    // The code is consumed in a statement of its own, before the save that makes the number the user's. A save that fails for any other
+    // reason (a conflict on the user's row, a timeout, a deadlock) must not leave the user with a spent code and no number.
+    [Fact]
+    public async Task A_save_that_throws_releases_the_consumed_code_and_rethrows()
+    {
+        _unitOfWork.SaveChangesUnlessDuplicateAsync(UniqueIndexNames.UserPhoneNumber, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("the save failed"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => _sut.HandleAsync(new ConfirmPhoneCommand(Code), Ct));
+
+        await _codes.Received(1).TryReleaseAsync(_pending.Id, Now, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_consume_but_before_the_save_also_releases_the_code()
+    {
+        _sessions.GetActiveByUserAsync(_user.Id, Now, Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException("the lookup timed out"));
+        _user.VerifyPhoneNumber("+60198765432", Now.AddDays(-1));
+
+        await Should.ThrowAsync<TimeoutException>(() => _sut.HandleAsync(new ConfirmPhoneCommand(Code), Ct));
+
+        await _codes.Received(1).TryReleaseAsync(_pending.Id, Now, Arg.Any<CancellationToken>());
     }
 
     [Fact]

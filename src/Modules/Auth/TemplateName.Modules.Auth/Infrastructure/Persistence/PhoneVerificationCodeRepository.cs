@@ -68,6 +68,16 @@ internal sealed class PhoneVerificationCodeRepository(AuthDbContext context) : I
         return consumed == 1;
     }
 
+    // Only the consume this request made (the same ConsumedAt): a code another request consumed, or one invalidated since, is left alone.
+    public async Task<bool> TryReleaseAsync(Guid id, DateTimeOffset consumedAt, CancellationToken cancellationToken)
+    {
+        var released = await context.Set<PhoneVerificationCode>()
+            .Where(code => code.Id == id && code.ConsumedAt == consumedAt)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(code => code.ConsumedAt, (DateTimeOffset?)null), cancellationToken);
+
+        return released == 1;
+    }
+
     // The same rule as PhoneVerificationCode.IsPending: neither consumed nor invalidated, and now < ExpiresAt.
     private IQueryable<PhoneVerificationCode> Pending(Guid userId, DateTimeOffset now)
         => context.Set<PhoneVerificationCode>()

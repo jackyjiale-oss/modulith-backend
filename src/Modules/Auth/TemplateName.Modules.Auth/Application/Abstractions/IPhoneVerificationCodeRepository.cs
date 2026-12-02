@@ -46,4 +46,11 @@ internal interface IPhoneVerificationCodeRepository
 
     /// <summary>Consumes a pending code; of concurrent callers exactly one gets true.</summary>
     Task<bool> TryConsumeAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Undoes <see cref="TryConsumeAsync"/> for a request whose own save then failed: one conditional <c>UPDATE</c> that clears
+    /// <c>ConsumedAt</c> only while it still holds <paramref name="consumedAt"/>, the value this request wrote, so it never touches a code
+    /// another request consumed. False when there was nothing to release.
+    /// </summary>
+    Task<bool> TryReleaseAsync(Guid id, DateTimeOffset consumedAt, CancellationToken cancellationToken);
 }

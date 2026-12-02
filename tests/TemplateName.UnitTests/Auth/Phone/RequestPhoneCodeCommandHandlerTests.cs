@@ -147,6 +147,33 @@ public sealed class RequestPhoneCodeCommandHandlerTests
         _issued.ShouldBeEmpty();
     }
 
+    // The cooldown and the cap can both block: the client must be told the later of the two times, or it retries after the cooldown
+    // and gets a second 429 with a long wait.
+    [Fact]
+    public async Task When_the_cooldown_and_the_daily_cap_both_block_the_retry_time_is_the_longer_wait()
+    {
+        _codes.GetLastIssuedAtAsync(_user.Id, Arg.Any<CancellationToken>()).Returns(Now.AddSeconds(-20));
+        _codes.ListIssuedSinceAsync(_user.Id, Now.AddDays(-1), Arg.Any<CancellationToken>())
+            .Returns([Now.AddHours(-20), Now.AddHours(-10), Now.AddHours(-5), Now.AddHours(-2), Now.AddSeconds(-20)]);
+
+        var result = await _sut.HandleAsync(new RequestPhoneCodeCommand(Number), Ct);
+
+        result.Error.ShouldBeOfType<TooManyCodesError>().RetryAfter.ShouldBe(TimeSpan.FromHours(4));
+        _issued.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task When_the_cooldown_is_the_longer_wait_it_is_the_one_reported()
+    {
+        _codes.GetLastIssuedAtAsync(_user.Id, Arg.Any<CancellationToken>()).Returns(Now.AddSeconds(-20));
+        _codes.ListIssuedSinceAsync(_user.Id, Now.AddDays(-1), Arg.Any<CancellationToken>())
+            .Returns([Now.AddHours(-24).AddSeconds(10), Now.AddHours(-10), Now.AddHours(-5), Now.AddHours(-2), Now.AddSeconds(-20)]);
+
+        var result = await _sut.HandleAsync(new RequestPhoneCodeCommand(Number), Ct);
+
+        result.Error.ShouldBeOfType<TooManyCodesError>().RetryAfter.ShouldBe(TimeSpan.FromSeconds(40));
+    }
+
     [Fact]
     public async Task Four_codes_in_a_day_leave_room_for_a_fifth()
     {

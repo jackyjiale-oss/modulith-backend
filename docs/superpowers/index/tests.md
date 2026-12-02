@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 245
+Rows: 246
 
 ## Folders
 
@@ -198,6 +198,7 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Observability/AuthMetrics.cs | tests/TemplateName.UnitTests/Auth/AuthMetricsTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Persistence/HttpClientContext.cs | tests/TemplateName.UnitTests/Auth/HttpClientContextTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Retention/AuthRetentionOptions.cs | tests/TemplateName.UnitTests/Auth/AuthRetentionOptionsTests.cs |
+| src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Retention/PhoneRetentionCheck.cs | tests/TemplateName.UnitTests/Auth/Phone/PhoneRetentionCheckTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Security/HibpBreachedPasswordChecker.cs | tests/TemplateName.UnitTests/Auth/HibpBreachedPasswordCheckerTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Security/SecureTokenService.cs | tests/TemplateName.UnitTests/Auth/SecureTokenServiceTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/AccessTokenIssuer.cs | tests/TemplateName.UnitTests/Auth/AccessTokenIssuerTests.cs |

@@ -17,23 +17,26 @@ internal sealed class PhoneCodeBudget(IPhoneVerificationCodeRepository codes)
 
     private static readonly TimeSpan DailyWindow = TimeSpan.FromDays(1);
 
-    /// <summary>Null when the user may be sent a code now; otherwise why not and for how long.</summary>
+    /// <summary>
+    /// Null when the user may be sent a code now; otherwise why not and for how long. When the cooldown and the daily cap both block, the
+    /// later of the two times is reported (and its reason): a client told only the cooldown would retry after it and be refused again.
+    /// </summary>
     public async Task<PhoneCodeBudgetRefusal?> CheckAsync(Guid userId, PhoneOptions settings, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
+        PhoneCodeBudgetRefusal? cooldown = null;
         if (await codes.GetLastIssuedAtAsync(userId, cancellationToken) is { } lastIssuedAt && now - lastIssuedAt < settings.ResendCooldown)
         {
-            return new PhoneCodeBudgetRefusal(lastIssuedAt + settings.ResendCooldown - now, Cooldown);
+            cooldown = new PhoneCodeBudgetRefusal(lastIssuedAt + settings.ResendCooldown - now, Cooldown);
         }
 
+        // The next code is allowed when enough of the oldest ones have left the window to bring the count below the cap.
         var issuedToday = await codes.ListIssuedSinceAsync(userId, now - DailyWindow, cancellationToken);
-        if (issuedToday.Count >= settings.MaxCodesPerDay)
-        {
-            // The next code is allowed when enough of the oldest ones have left the window to bring the count below the cap.
-            return new PhoneCodeBudgetRefusal(issuedToday[issuedToday.Count - settings.MaxCodesPerDay] + DailyWindow - now, DailyCap);
-        }
+        var cap = issuedToday.Count >= settings.MaxCodesPerDay
+            ? new PhoneCodeBudgetRefusal(issuedToday[issuedToday.Count - settings.MaxCodesPerDay] + DailyWindow - now, DailyCap)
+            : null;
 
-        return null;
+        return cooldown is null || (cap is not null && cap.RetryAfter > cooldown.RetryAfter) ? cap : cooldown;
     }
 }
