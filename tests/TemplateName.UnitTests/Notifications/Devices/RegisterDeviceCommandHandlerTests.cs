@@ -104,6 +104,49 @@ public sealed class RegisterDeviceCommandHandlerTests
         newer.IsActive.ShouldBeTrue();
     }
 
+    // FCM rotates a token while the app stays signed in: the app registers the new one in the same session, and the old one is dead.
+    [Fact]
+    public async Task A_new_token_in_the_same_session_retires_the_old_one_with_Replaced()
+    {
+        var old = PushDevice.Register(UserId, SessionId, PushPlatform.Android, "old-token", "My phone", null, Now.AddDays(-2));
+        _devices.ListActiveAsync(UserId, Arg.Any<CancellationToken>()).Returns([old]);
+        PushDevice? added = null;
+        _devices.Add(Arg.Do<PushDevice>(device => added = device));
+
+        var result = await Handler().HandleAsync(new RegisterDeviceCommand(PushPlatform.Android, Token, "My phone", null), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        old.IsActive.ShouldBeFalse();
+        old.DeactivationReason.ShouldBe(PushDeviceDeactivationReason.Replaced);
+        old.DeactivatedAt.ShouldBe(Now);
+        added.ShouldNotBeNull().IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Devices_of_the_users_other_sessions_stay_active()
+    {
+        var otherSession = PushDevice.Register(UserId, Guid.NewGuid(), PushPlatform.Android, "other-token", null, null, Now.AddDays(-2));
+        _devices.ListActiveAsync(UserId, Arg.Any<CancellationToken>()).Returns([otherSession]);
+
+        (await Handler().HandleAsync(new RegisterDeviceCommand(PushPlatform.Android, Token, null, null), Ct)).IsSuccess.ShouldBeTrue();
+
+        otherSession.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_retired_old_token_does_not_count_toward_the_cap()
+    {
+        _options.MaxDevicesPerUser = 2;
+        var otherSession = PushDevice.Register(UserId, Guid.NewGuid(), PushPlatform.Android, "other-token", null, null, Now.AddHours(-5));
+        var old = PushDevice.Register(UserId, SessionId, PushPlatform.Android, "old-token", null, null, Now.AddHours(-1));
+        _devices.ListActiveAsync(UserId, Arg.Any<CancellationToken>()).Returns([otherSession, old]);
+
+        (await Handler().HandleAsync(new RegisterDeviceCommand(PushPlatform.Android, Token, null, null), Ct)).IsSuccess.ShouldBeTrue();
+
+        old.IsActive.ShouldBeFalse();
+        otherSession.IsActive.ShouldBeTrue();
+    }
+
     [Fact]
     public async Task Re_registering_a_listed_device_does_not_count_it_twice()
     {
