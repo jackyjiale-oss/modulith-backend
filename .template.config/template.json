@@ -89,6 +89,7 @@
         "build/scripts/tests/resolve-compat-versions.test.sh",
         "build/scripts/tests/template-smoke-args.test.sh",
         "build/scripts/tests/static-rules.test.sh",
+        ".github/CODEOWNERS",
         ".github/workflows/template-matrix.yml",
         ".github/workflows/project-index.yml",
         "README.md",

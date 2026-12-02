@@ -352,6 +352,7 @@ for forbidden in \
   build/scripts/tests/template-smoke-args.test.sh \
   build/scripts/tests/static-rules.test.sh \
   templates \
+  .github/CODEOWNERS \
   .github/workflows/template-matrix.yml \
   .github/workflows/project-index.yml \
   .template.config \
