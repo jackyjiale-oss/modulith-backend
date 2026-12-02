@@ -85,8 +85,8 @@ Registering (`POST /devices`), in one save:
 
 1. The caller's session is the access token's `sid` (`ICurrentUser.SessionId`); a token without one is 401 `http.401` (every access token the template issues has one).
 2. The device with the same `TokenHash` is looked up, whoever owns it. Found: it moves to the caller and the current session, takes the new name, version and platform, `LastRegisteredAt = now`, and is reactivated (a phone that changed hands or was signed in again). Not found: a new device.
-3. If the caller now has more than `MaxDevicesPerUser` active devices, the oldest by `LastRegisteredAt` are deactivated with `Replaced`.
-4. Two registrations of the same token at once collide on the unique `TokenHash`: the loser re-reads and applies once more; a second collision answers 409 `concurrency.conflict`.
+3. Any other active device of the caller bound to the same session is deactivated with `Replaced` first (the token the app had before FCM rotated it; added 2026-12-02). Then, if the caller still has more than `MaxDevicesPerUser` active devices, the oldest by `LastRegisteredAt` are deactivated with `Replaced`.
+4. Two registrations of the same token at once collide on the unique `TokenHash`: the loser re-reads and applies again, up to three attempts in all (`ConflictRetry`); a collision on the last attempt answers 409 `concurrency.conflict`.
 
 The token is a bearer value for sending to that device: it is never logged, never returned by an endpoint, never put in an exception message or a metric tag, and records that hold it override `PrintMembers` (as `EmailMessage` does).
 
@@ -119,7 +119,7 @@ The worker renders a push delivery from two template parts, `title` and `body`, 
 | Its session is no longer active (`IUserSessionDirectory`) | permanent `session_ended` | deactivated, `SessionEnded` |
 | Otherwise | sends through `IPushTransport` (5.4) | per 5.4 |
 
-`IPushTransport.SendAsync(PushMessage, CancellationToken)`; `PushMessage(Token, Title, Body, Data, Urgent)`, where `Data` is `{ notificationId, typeCode, category }` and `Urgent` is true for `Critical` and `High` priority.
+`IPushTransport.SendAsync(PushMessage, CancellationToken)`; `PushMessage(DeliveryId, DeviceId, Token, Title, Body, Data, Urgent)` (the two ids are for logs), where `Data` is `{ notificationId, typeCode, category }` and `Urgent` is true for `Critical` and `High` priority.
 
 ### 5.4 The FCM transport and its failures
 
@@ -147,12 +147,12 @@ Failures throw `PushSendException(isPermanent, reason, deactivateDevice)`; the r
 | `UNAVAILABLE` (503), `INTERNAL` (500) | `fcm_unavailable`, `fcm_internal` | transient | kept |
 | `THIRD_PARTY_AUTH_ERROR` (401: the APNs key in Firebase is wrong) | `fcm_third_party_auth_error` | transient (a configuration fault, as a refused SMTP sender is) | kept |
 | The OAuth token cannot be obtained | `fcm_auth_failed` | transient | kept |
-| Another 4xx / 5xx | `fcm_http_{status}` | permanent / transient | kept |
-| Timeout, connection failure | `timeout`, `connection_failed` | transient | kept |
+| Another status | `fcm_http_{status}` | transient for 401, 403, 408, 429 and 5xx; permanent for any other 4xx | kept |
+| Timeout, connection failure, open circuit | `timeout`, `connection_failed`, `circuit_open` | transient | kept |
 
-The pipeline's own retries (on 429, 5xx and timeouts, honouring `Retry-After`) happen inside one attempt; the worker's schedule (1, 5, 15, 60 minutes) applies after them. Push is **at least once**, like email: a crash after FCM accepted a message, or a pipeline retry after a lost answer, can send it twice.
+The pipeline does not retry the `POST` inside an attempt (a lost answer could send twice there), so the worker's schedule (1, 5, 15, 60 minutes) is the only retry. Push is **at least once**, like email: a crash after FCM accepted a message, or a timeout that hides an accepted one, can send it twice.
 
-The transport logs one Information line per accepted message and a Warning per failure (reason, permanence, exception type), naming the delivery id, the device id and the type code only: never the token, the title or the body.
+The transport logs one Information line per accepted message and a Warning per failure (reason and permanence), naming the delivery id, the device id and the type code only: never the token, the title or the body.
 
 ### 5.5 Catalog and templates
 
@@ -211,7 +211,7 @@ Smoke: all on, then `--notifications false`, `--includeSample false`, `--caching
 - **`Google.Apis.Auth` API churn.** `GoogleCredential.FromJson` is being replaced by `CredentialFactory` in recent versions; the plan pins the current API and isolates it behind `IFcmAccessTokenSource`.
 - **Tokens at rest in clear.** The token is needed to send, so it is stored; it grants nothing without the project's service account, and it is kept out of logs, responses and exceptions. Encrypting it with `ISecretProtector` would add a key-rotation dependency for little gain; noted in the ADR.
 - **A cross-module query per push delivery.** The session check at send time is one indexed query on `auth.UserSessions` per delivery; acceptable at the template's scale, and the reason the check is batched at scheduling time.
-- **Duplicates.** At-least-once delivery plus pipeline retries can show a notification twice on a device.
+- **Duplicates.** At-least-once delivery (a crash or a lost answer, then the worker's retry) can show a notification twice on a device.
 - **FCM error format.** The mapping relies on the documented `FcmError` details; an unknown answer falls back to the status rows.
 - **Lock-screen exposure.** Push titles and bodies show on lock screens; the three Auth texts must stay free of anything sensitive (no IP address in a push, unlike the email).
 
