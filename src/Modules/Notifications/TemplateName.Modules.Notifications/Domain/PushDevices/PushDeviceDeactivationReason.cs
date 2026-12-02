@@ -12,6 +12,9 @@ internal enum PushDeviceDeactivationReason : byte
     /// <summary>The push provider answered that the token is no longer valid (FCM <c>UNREGISTERED</c>).</summary>
     RejectedByProvider = 3,
 
-    /// <summary>The user registered more devices than <c>Notifications:Push:MaxDevicesPerUser</c>; the oldest made way.</summary>
+    /// <summary>
+    /// Another registration took its place: the app registered a new token in the same session (FCM rotated it), or the user registered
+    /// more devices than <c>Notifications:Push:MaxDevicesPerUser</c> and the oldest made way.
+    /// </summary>
     Replaced = 4,
 }

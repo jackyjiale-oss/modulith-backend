@@ -51,10 +51,13 @@ public sealed class PushDeviceEndpointsTests(IntegrationTestWebAppFactory factor
     [Fact]
     public async Task List_returns_active_devices_newest_first()
     {
-        await SignInAsync();
+        // Three devices of one user, each on a session of its own: a new token in the same session replaces the old one.
+        var user = await SignInAsync();
         var older = await RegisterAsync("token-older");
         Factory.Time.Advance(TimeSpan.FromMinutes(1));
+        AuthTestHarness.Authorize(Client, await SignInAgainAsync(user));
         var newer = await RegisterAsync("token-newer");
+        AuthTestHarness.Authorize(Client, await SignInAgainAsync(user));
         var removed = await RegisterAsync("token-removed");
         (await Client.DeleteAsync($"{DevicesRoute}/{removed}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
@@ -62,6 +65,23 @@ public sealed class PushDeviceEndpointsTests(IntegrationTestWebAppFactory factor
 
         list.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ShouldBe([newer, older]);
         list.ToString().ShouldNotContain("token-");
+    }
+
+    // FCM rotates a token while the app stays signed in: the new token, registered in the same session, replaces the old one.
+    [Fact]
+    public async Task A_rotated_token_in_the_same_session_replaces_the_old_device()
+    {
+        await SignInAsync();
+        var old = await RegisterAsync("token-before-rotation");
+        Factory.Time.Advance(TimeSpan.FromMinutes(1));
+        var current = await RegisterAsync("token-after-rotation");
+
+        var list = await Client.GetFromJsonAsync<JsonElement>(DevicesRoute, Ct);
+
+        list.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ShouldBe([current]);
+        var retired = await DeviceAsync(old);
+        retired.IsActive.ShouldBeFalse();
+        retired.DeactivationReason.ShouldBe(PushDeviceDeactivationReason.Replaced);
     }
 
     [Fact]
@@ -84,6 +104,18 @@ public sealed class PushDeviceEndpointsTests(IntegrationTestWebAppFactory factor
         await SignInAsync();
 
         using var response = await Client.PostAsJsonAsync(DevicesRoute, new { token = "two words", platform = "Ios" }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString().ShouldBe("validation.failed");
+        (await QueryAsync(context => context.Set<PushDevice>().CountAsync(Ct))).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_token_with_an_invisible_character_is_400_validation_failed()
+    {
+        await SignInAsync();
+
+        using var response = await Client.PostAsJsonAsync(DevicesRoute, new { token = "abc​def", platform = "Ios" }, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString().ShouldBe("validation.failed");
@@ -119,6 +151,15 @@ public sealed class PushDeviceEndpointsTests(IntegrationTestWebAppFactory factor
         using var response = await Client.PostAsJsonAsync(DevicesRoute, new { token, platform = "Android" }, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+    }
+
+    /// <summary>A second session of <paramref name="user"/>: another sign-in through the login endpoint, as a second device would do.</summary>
+    private async Task<string> SignInAgainAsync(SignedInUser user)
+    {
+        using var response = await Client.PostAsJsonAsync("/api/v1/auth/login", new { email = user.Email, password = user.Password }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        return body.GetProperty("accessToken").GetString()!;
     }
 
     private Task<PushDevice> DeviceAsync(Guid id) => QueryAsync(context => context.Set<PushDevice>().SingleAsync(device => device.Id == id, Ct));

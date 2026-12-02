@@ -44,6 +44,21 @@ public sealed class RegisterDeviceCommandValidatorTests
         result.Errors.ShouldAllBe(error => !error.ErrorMessage.Contains(token, StringComparison.Ordinal));
     }
 
+    // Format characters (Unicode category Cf: a zero-width space, the byte-order mark, a right-to-left override, a soft hyphen) are
+    // invisible: two tokens that differ by one would be two devices for what looks like one token.
+    [Theory]
+    [InlineData("abc​")]
+    [InlineData("﻿abc")]
+    [InlineData("abc‮")]
+    [InlineData("ab­c")]
+    public void Token_with_invisible_format_characters_is_refused(string token)
+    {
+        var result = _sut.Validate(Command(token));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldAllBe(error => !error.ErrorMessage.Contains(token, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Undefined_platform_is_refused() => _sut.Validate(Command(platform: (PushPlatform)9)).IsValid.ShouldBeFalse();
 

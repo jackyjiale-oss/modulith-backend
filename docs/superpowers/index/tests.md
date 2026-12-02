@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 244
+Rows: 245
 
 ## Folders
 
@@ -239,6 +239,7 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Push/FcmOptions.cs | tests/TemplateName.UnitTests/Notifications/Push/FcmOptionsTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Push/FcmPushTransport.cs | tests/TemplateName.UnitTests/Notifications/Push/FcmPushTransportTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Push/PushChannel.cs | tests/TemplateName.UnitTests/Notifications/Push/PushChannelTests.cs |
+| src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Sms/PhoneWithoutSmsCheck.cs | tests/TemplateName.UnitTests/Notifications/Sms/PhoneWithoutSmsCheckTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Sms/SmsChannel.cs | tests/TemplateName.UnitTests/Notifications/Sms/SmsChannelTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Sms/TwilioOptions.cs | tests/TemplateName.UnitTests/Notifications/Sms/TwilioOptionsTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Channels/Sms/TwilioSmsTransport.cs | tests/TemplateName.UnitTests/Notifications/Sms/TwilioSmsTransportTests.cs |
