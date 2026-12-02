@@ -29,6 +29,7 @@ public sealed class NotificationsCleanupJobTests(IntegrationTestWebAppFactory fa
     private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
     private static readonly TimeSpan OneEightyDays = TimeSpan.FromDays(180);
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan SeedTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(30);
 
     private static readonly string[] JobNames =
@@ -392,6 +393,11 @@ public sealed class NotificationsCleanupJobTests(IntegrationTestWebAppFactory fa
         await using (var scope = Factory.Services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<NotificationsDbContext>();
+
+            // About 800,000 rows with random keys in one batch: 7 to 11 seconds on a developer machine, so more than the 30 second default
+            // command timeout on a slower CI runner (seen on 2026-11-20 and 2026-12-02). A batch that times out leaves rows already inserted
+            // for the next test's database reset to delete, and the reset times out in turn: the failure spreads to the tests after it.
+            context.Database.SetCommandTimeout(SeedTimeout);
             await context.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO [notify].[Notifications] ([Id], [TypeCode], [RecipientUserId], [Priority], [Culture], [Data], [SourceMessageId], [CreatedAt])
