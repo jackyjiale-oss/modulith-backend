@@ -85,7 +85,7 @@ The generated project's `README.md` (section "Switches") and [ADR 0035](docs/adr
 
 From here the generated project's own `README.md` takes over.
 
-`dotnet new update --check-only` says whether a newer version of the package exists and `dotnet new update` installs it; a newer release candidate is installed by its version, as above. `dotnet new uninstall Modulith.Backend.Templates` removes the templates again (`dotnet new uninstall .` from the repository folder after a checkout install).
+`dotnet new update --check-only` says whether a newer version of the package exists and `dotnet new update` installs it; a newer prerelease is installed by its version, as above. `dotnet new uninstall Modulith.Backend.Templates` removes the templates again (`dotnet new uninstall .` from the repository folder after a checkout install).
 
 ## Run the backend
 

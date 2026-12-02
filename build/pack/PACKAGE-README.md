@@ -8,7 +8,7 @@ The package holds two templates: `modulith-backend` (the whole solution) and `mo
 
 ```bash
 dotnet new install Modulith.Backend.Templates
-# one exact version, for example a release candidate
+# one exact version, or a prerelease
 dotnet new install Modulith.Backend.Templates@<version>
 ```
 
