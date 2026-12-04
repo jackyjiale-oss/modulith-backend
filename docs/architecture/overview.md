@@ -262,3 +262,4 @@ The rules for when a boundary is crossed:
 <!--#endif-->
 | [0042](../adr/0042-key-ring-protected-by-a-certificate.md) | The Data Protection key ring is wrapped with a certificate; outside Development and Testing the host refuses to start without a usable one or with a plaintext key in the ring |
 | [0043](../adr/0043-version-1-0-and-what-the-package-promises.md) | Version 1.0: what a major version of the package protects (package ID, template identities and short names, parameters and their values, the .NET major, the built-in HTTP API, `modulith-module` within a major); graduation from the candidates by `prerelease: false` |
+| [0044](../adr/0044-file-storage-module.md) | File uploads (proposed): an optional module with a private local store, streamed multipart uploads and SkiaSharp (MIT) for images; the licence, native-asset, ADR 0043 and IIS request-limit findings |
