@@ -86,6 +86,9 @@ A scope is the area the change lives in. Use one from this list, or leave it out
 <!--#if (notifications)-->
 | Notifications module | `notifications` |
 <!--#endif-->
+<!--#if (files)-->
+| Files module | `files` |
+<!--#endif-->
 
 ### 2.4 Examples
 

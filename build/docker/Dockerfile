@@ -32,6 +32,10 @@ COPY src/Modules/Notifications/TemplateName.Modules.Notifications/TemplateName.M
 COPY src/Modules/Sample/TemplateName.Modules.Sample/TemplateName.Modules.Sample.csproj src/Modules/Sample/TemplateName.Modules.Sample/packages.lock.json src/Modules/Sample/TemplateName.Modules.Sample/
 #endif
 COPY src/Modules/Audit/TemplateName.Modules.Audit/TemplateName.Modules.Audit.csproj src/Modules/Audit/TemplateName.Modules.Audit/packages.lock.json src/Modules/Audit/TemplateName.Modules.Audit/
+#if (files)
+COPY src/Modules/Files/TemplateName.Modules.Files/TemplateName.Modules.Files.csproj src/Modules/Files/TemplateName.Modules.Files/packages.lock.json src/Modules/Files/TemplateName.Modules.Files/
+COPY src/Modules/Files/TemplateName.Modules.Files.Contracts/TemplateName.Modules.Files.Contracts.csproj src/Modules/Files/TemplateName.Modules.Files.Contracts/packages.lock.json src/Modules/Files/TemplateName.Modules.Files.Contracts/
+#endif
 # modulith:module-copies
 COPY src/Host/TemplateName.Api/TemplateName.Api.csproj src/Host/TemplateName.Api/packages.lock.json src/Host/TemplateName.Api/
 RUN dotnet restore src/Host/TemplateName.Api/TemplateName.Api.csproj --locked-mode

@@ -2,7 +2,7 @@
 
 # Recurring jobs
 
-Rows: 17
+Rows: 18
 
 | job | module | config keys | file |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ Rows: 17
 | AuthSessionsCleanup | Auth | Jobs:AuthSessionsCleanup:Enabled, Jobs:AuthSessionsCleanup:Interval | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Retention/UserSessionsCleanupJob.cs |
 | AuthTrustedDevicesCleanup | Auth | Jobs:AuthTrustedDevicesCleanup:Enabled, Jobs:AuthTrustedDevicesCleanup:Interval | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Retention/TrustedDevicesCleanupJob.cs |
 | AuthVerificationCodesCleanup | Auth | Jobs:AuthVerificationCodesCleanup:Enabled, Jobs:AuthVerificationCodesCleanup:Interval | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Retention/VerificationCodesCleanupJob.cs |
+| FilesOutboxCleanup | Files | Jobs:FilesOutboxCleanup:Enabled, Jobs:FilesOutboxCleanup:Interval | src/BuildingBlocks/TemplateName.Infrastructure.Common/Outbox/OutboxCleanupJob.cs |
 | IdempotencyKeysCleanup | Infrastructure.Common | Jobs:IdempotencyKeysCleanup:Enabled, Jobs:IdempotencyKeysCleanup:Interval | src/BuildingBlocks/TemplateName.Infrastructure.Common/Idempotency/IdempotencyCleanupJob.cs |
 | NotificationsHubTicketsCleanup | Notifications | Jobs:NotificationsHubTicketsCleanup:Enabled, Jobs:NotificationsHubTicketsCleanup:Interval | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Retention/HubTicketsCleanupJob.cs |
 | NotificationsInAppCleanup | Notifications | Jobs:NotificationsInAppCleanup:Enabled, Jobs:NotificationsInAppCleanup:Interval | src/Modules/Notifications/TemplateName.Modules.Notifications/Infrastructure/Retention/InAppNotificationsCleanupJob.cs |

@@ -1,7 +1,7 @@
 # Documentation
 
 Everything about how this service is built and run. Documents are part of the definition of done: a change to an endpoint, error code, event, table, configuration key or pipeline step updates the matching page in the same pull request ([`CONTRIBUTING.md`](../CONTRIBUTING.md), Section 4). Tests fail when a module or building block has no page, a module page misses a required section or an error code, an ADR is missing from the lists below, or a mapped endpoint is not documented (`DocumentationTests` in the architecture tests, `EndpointDocumentationTests` in the integration tests).
-<!--#if (notifications && includeSample)-->
+<!--#if (notifications && includeSample && files)-->
 They also fail when an API version is served without a row in the version register ([`api-compatibility.md`](api-compatibility.md), `ApiVersionRegisterTests`), and `OpenApiSnapshotTests` fail on any change to the OpenAPI document (ADR 0011).
 <!--#endif-->
 On a pull request whose base branch has a committed OpenAPI snapshot, the breaking-change gate (`OpenApiBaselineTests`) fails a breaking change unless the title carries `!` (ADR 0031).
@@ -42,6 +42,9 @@ On a pull request whose base branch has a committed OpenAPI snapshot, the breaki
 | [`modules/audit.md`](modules/audit.md) | Audit: the audit trail of field changes (who changed what, from which value to which), fed by every module's outbox, the admin trail list, optional retention |
 <!--#if (includeSample)-->
 | [`modules/sample.md`](modules/sample.md) | Sample: leave requests, the worked example of every pattern |
+<!--#endif-->
+<!--#if (files)-->
+| [`modules/files.md`](modules/files.md) | Files: new module (describe it) |
 <!--#endif-->
 | [`modules/_template.md`](modules/_template.md) | The required outline; copy it to `modules/{module}.md` when you add a module |
 
@@ -121,6 +124,8 @@ On a pull request whose base branch has a committed OpenAPI snapshot, the breaki
 <!--#endif-->
 | [0042](adr/0042-key-ring-protected-by-a-certificate.md) | The Data Protection key ring is wrapped with a certificate (`Auth:DataProtection:Certificate`, `PreviousCertificates`); outside Development and Testing the host refuses to start without a usable certificate or with a plaintext key in the ring, with no bypass flag; rotation keeps every certificate that wrapped a key |
 | [0043](adr/0043-version-1-0-and-what-the-package-promises.md) | Version 1.0: what a major version of the package protects (package ID, template identities and short names, parameters and their values, the .NET major, the built-in HTTP API, `modulith-module` within a major); graduation from the candidates by `prerelease: false`, the three candidate keys dropped once `v1.0.0` exists |
+<!--#if (files)-->
 | [0044](adr/0044-file-storage-module.md) | File uploads (proposed): an optional module with a private local store, streamed multipart uploads and SkiaSharp (MIT) for images; the licence, native-asset, ADR 0043 and IIS request-limit findings |
+<!--#endif-->
 
 A new decision gets the next number: `adr/NNNN-kebab-title.md`, in the same format, listed here and in the architecture overview.

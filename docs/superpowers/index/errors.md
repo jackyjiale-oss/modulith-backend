@@ -2,7 +2,7 @@
 
 # Error codes
 
-Rows: 76
+Rows: 77
 
 ## Declared codes
 
@@ -79,6 +79,7 @@ Neutral resource keys that no `*Errors.cs` file declares: codes set as string co
 | key | http | resx file |
 | --- | --- | --- |
 | concurrency.conflict | - | src/BuildingBlocks/TemplateName.Infrastructure.Common/Resources/InfrastructureErrorMessages.resx |
+| files.not_found | - | src/Modules/Files/TemplateName.Modules.Files/Resources/FilesErrorMessages.resx |
 | http.400 | 400 | src/BuildingBlocks/TemplateName.Web.Common/Resources/CommonErrorMessages.resx |
 | http.401 | 401 | src/BuildingBlocks/TemplateName.Web.Common/Resources/CommonErrorMessages.resx |
 | http.403 | 403 | src/BuildingBlocks/TemplateName.Web.Common/Resources/CommonErrorMessages.resx |

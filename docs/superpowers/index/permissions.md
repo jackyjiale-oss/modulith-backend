@@ -2,7 +2,7 @@
 
 # Permissions
 
-Rows: 17
+Rows: 19
 
 | code | module | admin default | file |
 | --- | --- | --- | --- |
@@ -18,6 +18,8 @@ Rows: 17
 | auth.user.reset_password | Auth | yes | src/Modules/Auth/TemplateName.Modules.Auth/Application/AuthPermissions.cs |
 | auth.user.revoke_sessions | Auth | yes | src/Modules/Auth/TemplateName.Modules.Auth/Application/AuthPermissions.cs |
 | auth.user.view | Auth | yes | src/Modules/Auth/TemplateName.Modules.Auth/Application/AuthPermissions.cs |
+| files.files.delete | Files | no | src/Modules/Files/TemplateName.Modules.Files/Application/FilesPermissions.cs |
+| files.files.view | Files | no | src/Modules/Files/TemplateName.Modules.Files/Application/FilesPermissions.cs |
 | notifications.delivery.retry | Notifications | yes | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/NotificationsPermissions.cs |
 | notifications.delivery.view | Notifications | yes | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/NotificationsPermissions.cs |
 | sample.leave_request.approve | Sample | no | src/Modules/Sample/TemplateName.Modules.Sample/Application/SamplePermissions.cs |

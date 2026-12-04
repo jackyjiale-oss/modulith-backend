@@ -24,6 +24,9 @@ using TemplateName.Web.Common.Concurrency;
 using TemplateName.Web.Common.Localization;
 using TemplateName.Web.Common.Observability;
 using TemplateName.Web.Common.Security;
+//#if (files)
+using TemplateName.Modules.Files;
+//#endif
 // modulith:module-usings
 
 // The container HEALTHCHECK (ADR 0006): before CreateBuilder, so no host is built and nothing but the one line is written.
@@ -64,6 +67,9 @@ builder.Services.AddSampleModule();
 //#endif
 // Consumes the change sets every module's outbox publishes (EntityChangesRecordedIntegrationEvent); any position among the modules works.
 builder.Services.AddAuditModule(builder.Configuration);
+//#if (files)
+builder.Services.AddFilesModule(builder.Configuration);
+//#endif
 // modulith:module-registrations
 //#if (caching == "redis")
 // Optional Redis (Caching:Provider = redis; a no-op otherwise, ADR 0027): the HybridCache second level, the readiness check "redis", the
@@ -171,6 +177,9 @@ app.MapNotificationsHub();
 api.MapSampleEndpoints();
 //#endif
 api.MapAuditEndpoints();
+//#if (files)
+api.MapFilesEndpoints();
+//#endif
 // modulith:module-endpoints
 
 app.Run();

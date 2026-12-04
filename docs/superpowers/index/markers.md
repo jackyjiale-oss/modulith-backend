@@ -7,46 +7,46 @@ Rows: 63
 | file | kinds | expressions |
 | --- | --- | --- |
 | BACKEND_TEMPLATE_BLUEPRINT.md | //#if | notifications |
-| CONTRIBUTING.md | <!--#if | includeSample; notifications |
-| Directory.Packages.props | <!--#if | caching == "redis"; notifications |
-| TemplateName.slnx | <!--#if | caching == "redis"; includeSample; notifications |
-| build/docker/Dockerfile | #if | caching == "redis"; includeSample; notifications |
-| build/scripts/check-commit-msg.sh | #if | includeSample; notifications |
+| CONTRIBUTING.md | <!--#if | files; includeSample; notifications |
+| Directory.Packages.props | <!--#if | caching == "redis"; files; notifications |
+| TemplateName.slnx | <!--#if | caching == "redis"; files; includeSample; notifications |
+| build/docker/Dockerfile | #if | caching == "redis"; files; includeSample; notifications |
+| build/scripts/check-commit-msg.sh | #if | files; includeSample; notifications |
 | build/scripts/container-verify.sh | #if | caching == "redis"; notifications |
 | build/template-content/CLAUDE.md | <!--#if | notifications |
 | build/template-content/README.md | <!--#if | caching == "redis"; includeSample; notifications |
 | docker-compose.yml | #if | caching == "redis"; notifications |
-| docs/README.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample |
+| docs/README.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
 | docs/adr/0018-in-process-integration-events-with-inbox.md | <!--#if | notifications |
 | docs/adr/0020-secrets-in-cross-module-events.md | <!--#if | notifications |
 | docs/adr/0021-signalr-hub-tickets.md | <!--#if | caching == "redis" |
 | docs/adr/0028-retention-policy-and-the-inbox-window.md | <!--#if | notifications |
 | docs/adr/0038-etag-over-editable-state.md | <!--#if | notifications |
-| docs/api-compatibility.md | <!--#if | notifications && includeSample |
-| docs/architecture/overview.md | %%#if, <!--#if | caching == "redis"; includeSample; includeSample && notifications; notifications |
+| docs/api-compatibility.md | <!--#if | notifications && includeSample && files |
+| docs/architecture/overview.md | %%#if, <!--#if | caching == "redis"; files; includeSample; includeSample && notifications; notifications |
 | docs/building-blocks/application-common.md | <!--#if | includeSample |
 | docs/building-blocks/infrastructure-common.md | <!--#if | caching == "redis"; includeSample; notifications |
 | docs/building-blocks/platform-redis.md | <!--#if | notifications |
-| docs/building-blocks/web-common.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample |
+| docs/building-blocks/web-common.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample && files |
 | docs/coding-conventions.md | <!--#if | notifications |
 | docs/deployment/docker.md | <!--#if | notifications |
 | docs/deployment/production-checklist.md | <!--#if | caching == "redis"; notifications |
-| docs/modules/audit.md | <!--#if | includeSample; notifications; notifications && includeSample |
-| docs/modules/auth.md | <!--#if | caching == "redis"; includeSample; notifications |
+| docs/modules/audit.md | <!--#if | includeSample; notifications; notifications && includeSample && files |
+| docs/modules/auth.md | <!--#if | caching == "redis"; files; includeSample; notifications |
 | docs/modules/notifications.md | <!--#if | caching == "redis" |
-| docs/modules/sample.md | <!--#if | notifications |
+| docs/modules/sample.md | <!--#if | notifications && files |
 | docs/runbooks/dead-letter-replay.md | <!--#if | notifications |
-| docs/services/api.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample |
-| src/Host/TemplateName.Api/Program.cs | //#if | caching == "redis"; includeSample; notifications |
-| src/Host/TemplateName.Api/TemplateName.Api.csproj | <!--#if | caching == "redis"; includeSample; notifications |
+| docs/services/api.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample && files |
+| src/Host/TemplateName.Api/Program.cs | //#if | caching == "redis"; files; includeSample; notifications |
+| src/Host/TemplateName.Api/TemplateName.Api.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |
 | src/Host/TemplateName.Api/appsettings.json | //#if | caching == "redis"; notifications |
-| tests/TemplateName.ArchitectureTests/ApiVersionRegisterTests.cs | //#if | notifications && includeSample |
-| tests/TemplateName.ArchitectureTests/Assemblies.cs | //#if | caching == "redis"; includeSample; notifications |
+| tests/TemplateName.ArchitectureTests/ApiVersionRegisterTests.cs | //#if | notifications && includeSample && files |
+| tests/TemplateName.ArchitectureTests/Assemblies.cs | //#if | caching == "redis"; files; includeSample; notifications |
 | tests/TemplateName.ArchitectureTests/AuditingTests.cs | //#if | includeSample |
 | tests/TemplateName.ArchitectureTests/DocumentationTests.cs | //#if | caching == "redis"; includeSample |
 | tests/TemplateName.ArchitectureTests/LayeringTests.cs | //#if | caching == "redis" |
-| tests/TemplateName.ArchitectureTests/OpenApiCompatibilityTests.cs | //#if | notifications && includeSample |
-| tests/TemplateName.ArchitectureTests/TemplateName.ArchitectureTests.csproj | <!--#if | caching == "redis"; includeSample; notifications |
+| tests/TemplateName.ArchitectureTests/OpenApiCompatibilityTests.cs | //#if | notifications && includeSample && files |
+| tests/TemplateName.ArchitectureTests/TemplateName.ArchitectureTests.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |
 | tests/TemplateName.IntegrationTests/Audit/AuditTrailEndToEndTests.cs | //#if | includeSample; notifications |
 | tests/TemplateName.IntegrationTests/Auth/AdminUserTests.cs | //#if | notifications |
 | tests/TemplateName.IntegrationTests/Auth/AuthSeederTests.cs | //#if | includeSample; notifications |
@@ -65,7 +65,7 @@ Rows: 63
 | tests/TemplateName.IntegrationTests/Notifications/AdminDeliveryTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Outbox/OutboxCleanupJobTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Persistence/CleanupSchemaTests.cs | //#if | includeSample; notifications |
-| tests/TemplateName.IntegrationTests/TemplateName.IntegrationTests.csproj | <!--#if | caching == "redis"; notifications |
+| tests/TemplateName.IntegrationTests/TemplateName.IntegrationTests.csproj | <!--#if | caching == "redis"; files; notifications |
 | tests/TemplateName.UnitTests/Notifications/NotificationsPermissionSourceTests.cs | //#if | includeSample |
-| tests/TemplateName.UnitTests/TemplateName.UnitTests.csproj | <!--#if | caching == "redis"; includeSample; notifications |
+| tests/TemplateName.UnitTests/TemplateName.UnitTests.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |
 | tests/TemplateName.UnitTests/Web/FixedWindowLimiterFactoryTests.cs | //#if | notifications |

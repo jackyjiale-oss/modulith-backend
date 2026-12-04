@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 246
+Rows: 248
 
 ## Folders
 
@@ -29,6 +29,7 @@ Rows: 246
 | TemplateName.UnitTests | Audit | Audit |
 | TemplateName.UnitTests | Auth | Auth |
 | TemplateName.UnitTests | Concurrency | cross-cutting |
+| TemplateName.UnitTests | Files | Files |
 | TemplateName.UnitTests | Infrastructure | Infrastructure.Common |
 | TemplateName.UnitTests | Localization | cross-cutting |
 | TemplateName.UnitTests | Notifications | Notifications |
@@ -204,6 +205,7 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/AccessTokenIssuer.cs | tests/TemplateName.UnitTests/Auth/AccessTokenIssuerTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/JwtValidation.cs | tests/TemplateName.UnitTests/Auth/JwtValidationTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/SigningKeyProvider.cs | tests/TemplateName.UnitTests/Auth/SigningKeyProviderTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/FilesPermissionSource.cs | tests/TemplateName.UnitTests/Files/FilesPermissionSourceTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Abstractions/ChannelSendResult.cs | tests/TemplateName.UnitTests/Notifications/ChannelSendResultTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Admin/DestinationMask.cs | tests/TemplateName.UnitTests/Notifications/DestinationMaskTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Catalog/AuthNotificationTypes.cs | tests/TemplateName.UnitTests/Notifications/AuthNotificationTypesTests.cs |

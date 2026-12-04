@@ -2,7 +2,7 @@ namespace TemplateName.ArchitectureTests;
 
 public sealed class ApiVersionRegisterTests
 {
-    //#if (notifications && includeSample)
+    //#if (notifications && includeSample && files)
     private const string Page = "api-compatibility.md";
     private const string Snapshot = "tests/TemplateName.IntegrationTests/Documentation/OpenApiSnapshotTests.OpenApi_document_matches_snapshot.verified.json";
 
@@ -101,7 +101,7 @@ public sealed class ApiVersionRegisterTests
 
         violations.ShouldHaveSingleItem().ShouldContain("Soonish");
     }
-    //#if (notifications && includeSample)
+    //#if (notifications && includeSample && files)
 
     [Fact]
     public void Register_matches_the_committed_openapi_snapshot()

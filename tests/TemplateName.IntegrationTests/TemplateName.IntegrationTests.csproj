@@ -18,6 +18,10 @@
     <ProjectReference Include="..\..\src\Modules\Notifications\TemplateName.Modules.Notifications\TemplateName.Modules.Notifications.csproj" />
     <!--#endif-->
     <ProjectReference Include="..\..\src\Modules\Audit\TemplateName.Modules.Audit\TemplateName.Modules.Audit.csproj" />
+    <!--#if (files)-->
+    <ProjectReference Include="..\..\src\Modules\Files\TemplateName.Modules.Files\TemplateName.Modules.Files.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Files\TemplateName.Modules.Files.Contracts\TemplateName.Modules.Files.Contracts.csproj" />
+    <!--#endif-->
     <!-- modulith:module-references -->
   </ItemGroup>
 
