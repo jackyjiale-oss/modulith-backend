@@ -47,9 +47,9 @@ Rows: 63
 | tests/TemplateName.ArchitectureTests/LayeringTests.cs | //#if | caching == "redis" |
 | tests/TemplateName.ArchitectureTests/OpenApiCompatibilityTests.cs | //#if | notifications && includeSample && files |
 | tests/TemplateName.ArchitectureTests/TemplateName.ArchitectureTests.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |
-| tests/TemplateName.IntegrationTests/Audit/AuditTrailEndToEndTests.cs | //#if | includeSample; notifications |
+| tests/TemplateName.IntegrationTests/Audit/AuditTrailEndToEndTests.cs | //#if | files; includeSample; notifications |
 | tests/TemplateName.IntegrationTests/Auth/AdminUserTests.cs | //#if | notifications |
-| tests/TemplateName.IntegrationTests/Auth/AuthSeederTests.cs | //#if | includeSample; notifications |
+| tests/TemplateName.IntegrationTests/Auth/AuthSeederTests.cs | //#if | files; includeSample; notifications |
 | tests/TemplateName.IntegrationTests/Auth/IntegrationEventPublishingTests.cs | //#if | notifications |
 | tests/TemplateName.IntegrationTests/Auth/MfaLoginTests.cs | //#if | notifications |
 | tests/TemplateName.IntegrationTests/Auth/PasswordTests.cs | //#if | notifications |
@@ -64,7 +64,7 @@ Rows: 63
 | tests/TemplateName.IntegrationTests/Localization/LocalizationTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Notifications/AdminDeliveryTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Outbox/OutboxCleanupJobTests.cs | //#if | includeSample |
-| tests/TemplateName.IntegrationTests/Persistence/CleanupSchemaTests.cs | //#if | includeSample; notifications |
+| tests/TemplateName.IntegrationTests/Persistence/CleanupSchemaTests.cs | //#if | files; includeSample; notifications |
 | tests/TemplateName.IntegrationTests/TemplateName.IntegrationTests.csproj | <!--#if | caching == "redis"; files; notifications |
 | tests/TemplateName.UnitTests/Notifications/NotificationsPermissionSourceTests.cs | //#if | includeSample |
 | tests/TemplateName.UnitTests/TemplateName.UnitTests.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |

@@ -18,7 +18,7 @@ namespace TemplateName.Modules.Files;
 public static class FilesModule
 {
     /// <summary>
-    /// Registers the module's context (schema <c>files</c>), outbox, handlers and validators, error messages
+    /// Registers the module's context (schema <c>files</c>), outbox, handlers and validators, repository, error messages
     /// (<c>FilesErrorMessages</c>), permission source and unit of work. Call it after <c>AddInfrastructureCommon</c> and before
     /// <c>AddApplicationDecorators</c>.
     /// </summary>
@@ -34,6 +34,7 @@ public static class FilesModule
         services.AddErrorMessages<FilesErrorMessages>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPermissionSource, FilesPermissionSource>());
 
+        services.AddScoped<IFileObjectRepository, FileObjectRepository>();
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<FilesDbContext>());
 
         return services;

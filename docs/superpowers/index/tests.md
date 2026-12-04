@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 249
+Rows: 250
 
 ## Folders
 
@@ -13,6 +13,7 @@ Rows: 249
 | TemplateName.IntegrationTests | Auth | Auth |
 | TemplateName.IntegrationTests | Caching | cross-cutting |
 | TemplateName.IntegrationTests | Documentation | cross-cutting |
+| TemplateName.IntegrationTests | Files | Files |
 | TemplateName.IntegrationTests | Host | cross-cutting |
 | TemplateName.IntegrationTests | Idempotency | cross-cutting |
 | TemplateName.IntegrationTests | Inbox | cross-cutting |

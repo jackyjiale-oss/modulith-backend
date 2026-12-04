@@ -18,5 +18,6 @@ internal sealed class FilesDbContext(DbContextOptions<FilesDbContext> options) :
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FilesDbContext).Assembly);
         modelBuilder.ApplyOutbox();
+        modelBuilder.ApplySoftDeleteQueryFilters();
     }
 }
