@@ -534,6 +534,7 @@ expect_part "$include_sample" "includeSample=$include_sample" \
   docs/modules/sample.md
 expect_part "$files" "files=$files" \
   src/Modules/Files \
+  "src/Host/$project_name.Api/web.config" \
   "tests/$project_name.UnitTests/Files" \
   "tests/$project_name.IntegrationTests/Files" \
   "tests/$project_name.IntegrationTests/UpgradePath/Seeds/Files" \

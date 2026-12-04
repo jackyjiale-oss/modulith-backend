@@ -42,12 +42,20 @@ RUN dotnet restore src/Host/TemplateName.Api/TemplateName.Api.csproj --locked-mo
 
 COPY src/ src/
 RUN dotnet publish src/Host/TemplateName.Api/TemplateName.Api.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false
+#if (files)
+# The Files module's storage root in the image (Files__Local__RootPath=/data/files). The runtime stage has no shell, so the folder is
+# made here and copied below with the non-root user as its owner: a named volume mounted there starts as a copy of it, writable by that user.
+RUN mkdir -p /data/files
+#endif
 
 # chiseled-extra: distroless (no shell, no package manager) and carries ICU, which the globalised
 # (en, ms, zh-Hans) error messages need.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+#if (files)
+COPY --from=build --chown=$APP_UID:$APP_UID /data/files /data/files
+#endif
 
 # HTTP on 8080 only. TLS ends at the proxy, which forwards the scheme; no https port is set here. (/health/* is exempt from HTTPS
 # redirection, so the HEALTHCHECK below gets its answer either way; every other path would be redirected once an https port is set.)
