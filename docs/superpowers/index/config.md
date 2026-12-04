@@ -12,10 +12,10 @@ Rows: 16
 | ConnectionStrings | Infrastructure.Common, Platform.Redis | docs/building-blocks/platform-redis.md, docs/modules/auth.md, docs/modules/sample.md, docs/services/api.md |
 | Cors | Web.Common | docs/services/api.md |
 | Database | Infrastructure.Common | docs/services/api.md |
-| Files | Files | docs/services/api.md |
+| Files | Files | docs/modules/files.md, docs/services/api.md |
 | ForwardedHeaders | Web.Common | docs/services/api.md |
 | Idempotency | Infrastructure.Common | docs/modules/sample.md, docs/services/api.md |
-| Jobs | Infrastructure.Common | docs/services/api.md |
+| Jobs | Infrastructure.Common | docs/modules/files.md, docs/services/api.md |
 | Kestrel | Host | docs/services/api.md |
 | Localization | Web.Common | docs/services/api.md |
 | Notifications | Notifications | docs/modules/notifications.md, docs/services/api.md |

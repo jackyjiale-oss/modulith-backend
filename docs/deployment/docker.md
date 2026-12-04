@@ -52,6 +52,31 @@ the SMTP settings in `Notifications:Email`,
 **`AllowedHosts`.** Set it to the public host names **and `127.0.0.1`**, for example `AllowedHosts=api.example.com;127.0.0.1;localhost`. Host filtering answers 400 to any other `Host` header, and the image's health check sends `Host: 127.0.0.1:<port>`: with the public names alone a healthy container reports `unhealthy (400)` and an orchestrator restarts it. Add any host name your load balancer's probe sends as well. `container-verify.sh` starts the image with this shape (`api.example.test;127.0.0.1;localhost`), so CI proves the probes pass with it.
 
 **State.** Nothing is written to the container's file system that matters: the Data Protection key ring is in the database (`auth.DataProtectionKeys`, ADR 0017, wrapped with the certificate below), logs go to the console as compact JSON, and the outbox, inbox and jobs are tables.
+<!--#if (files)-->
+The one exception is uploaded files, which belong on a volume ([File storage](#file-storage)).
+<!--#endif-->
+<!--#if (files)-->
+
+## File storage
+
+The Files module keeps uploaded files on disk under `Files:Local:RootPath`, and outside Development and Testing the container **exits at start** when that root is missing, relative or not writable. The image has an empty `/data/files` owned by its non-root user (`APP_UID`, 1654); mount a **named volume** there and point the root at it:
+
+```bash
+docker volume create api-files
+docker run -d --name api -p 8080:8080 \
+  -v api-files:/data/files \
+  -e Files__Local__RootPath=/data/files \
+  ... api:local
+```
+
+A new named volume starts as a copy of the image's folder, owner included, so the non-root user can write to it. A **bind mount** (`-v /srv/api-files:/data/files`) keeps the host folder's owner instead: make it writable by UID 1654 (`chown 1654:1654 /srv/api-files`), or the container exits naming `Files:Local:RootPath`. In Compose, declare the volume under `volumes:` and mount it on the API service the same way.
+
+- **Readiness.** `/health/ready` includes the check `files-storage`, which fails (503) while the root is missing or not writable, for example when a volume is unmounted at run time. `container-verify.sh` starts the image with an anonymous volume at `/data/files` and expects `Healthy`.
+- **Backups.** The files are **not** in the database backup. Back the volume up on the database's schedule and restore the two together; a row whose file is missing answers 404, and a file with no row is swept as an orphan only within three months ([Files: Retention](../modules/files.md#retention)).
+- **Retention.** Deleted and quarantined files are purged after `Files:Retention:Deleted` and `Files:Retention:Quarantined` (30 days each) by the daily job `FilesCleanup`; until then they still use space on the volume.
+- **Several containers** must mount the same storage (a shared volume or a network file system), or a file uploaded through one is not found by another.
+- **The proxy's body limit.** Uploads reach 500 MiB by default (the video cap), and a proxy in front usually refuses far less: nginx's `client_max_body_size` defaults to 1 MB. Raise it for `/api/v1/files` to the largest `Files:Kinds:*:MaxBytes` plus 1 MiB, and raise the proxy's read timeout for slow uploads ([below](#behind-a-proxy-or-load-balancer)).
+<!--#endif-->
 
 ## The key ring certificate
 
@@ -84,13 +109,23 @@ The application sits behind a TLS-terminating proxy. Set `ForwardedHeaders:Known
 
 Point the proxy's health probe at `/health/ready`, and give it a path that does not need a token (both health routes are anonymous and exempt from rate limiting).
 
+The proxy's request body limit applies before the application's: a request larger than it never reaches the API, and the client gets the proxy's error (nginx answers 413 with its own page). The application refuses bodies over 10 MiB (`Kestrel:Limits:MaxRequestBodySize`) itself.
+<!--#if (files)-->
+The Files upload route accepts up to the largest `Files:Kinds:*:MaxBytes` plus 1 MiB (501 MiB by default), so raise the proxy's limit for `/api/v1/files` to match, for example `location /api/v1/files { client_max_body_size 501m; proxy_request_buffering off; ... }` in nginx ([File storage](#file-storage)).
+<!--#endif-->
+
 ## Verifying an image by hand
 
 ```bash
 bash build/scripts/container-verify.sh api:local      # or ghcr.io/<owner>/<repository>/api@sha256:...
 ```
 
-It needs `docker`, `openssl`, `curl` and `timeout` (GNU coreutils; on macOS Homebrew installs it as `gtimeout`, so put coreutils' `gnubin` on `PATH` or alias it), and takes a few minutes (`VERIFY_TIMEOUT`, default 120 seconds per wait). It generates an SA password, a signing key and a throwaway key ring certificate (a self-signed PFX, mounted read-only, its password a secret) for the run and writes no secret to a file. Eight checks: start a throwaway SQL Server on a private network; run `migrate` twice (the first retried while the server starts, each attempt stopped when it outlasts what is left of the wait); start the image in Production with the minimum configuration; wait for the image's own `HEALTHCHECK` to say `healthy`; call `/health/ready` and expect 200; assert the configured user is not root; start the image in Production again without the certificate and expect it to exit non-zero naming `Auth:DataProtection:Certificate`; remove every container and the network, printing the logs first on a failure. Everything it creates carries the label `container-verify=<pid>-<random>` (so two runs on one daemon do not remove each other's objects); `docker ps -a --filter label=container-verify` and `docker network ls --filter label=container-verify` should print nothing afterwards (a `SIGKILL` cannot be cleaned up by the script; remove what it leaves with those filters).
+It needs `docker`, `openssl`, `curl` and `timeout` (GNU coreutils; on macOS Homebrew installs it as `gtimeout`, so put coreutils' `gnubin` on `PATH` or alias it), and takes a few minutes (`VERIFY_TIMEOUT`, default 120 seconds per wait). It generates an SA password, a signing key and a throwaway key ring certificate (a self-signed PFX, mounted read-only, its password a secret) for the run and writes no secret to a file. Eight checks: start a throwaway SQL Server on a private network; run `migrate` twice (the first retried while the server starts, each attempt stopped when it outlasts what is left of the wait); start the image in Production with the minimum configuration; wait for the image's own `HEALTHCHECK` to say `healthy`; call `/health/ready` and expect 200 `Healthy`; assert the configured user is not root; start the image in Production again without the certificate and expect it to exit non-zero naming `Auth:DataProtection:Certificate`; remove every container and the network, printing the logs first on a failure. Everything it creates carries the label `container-verify=<pid>-<random>` (so two runs on one daemon do not remove each other's objects); `docker ps -a --filter label=container-verify` and `docker network ls --filter label=container-verify` should print nothing afterwards (a `SIGKILL` cannot be cleaned up by the script; remove what it leaves with those filters).
+
+On Windows, run it from Git Bash with `MSYS_NO_PATHCONV=1 TMPDIR=C:/some/folder bash build/scripts/container-verify.sh api:local`: without the first, Git Bash rewrites the certificate subject `/CN=...` into a Windows path and `openssl` fails at once; without the second, the temporary folder is a `/tmp` path that Docker Desktop cannot mount. It passed that way on Docker Desktop on 2026-12-04.
+<!--#if (files)-->
+It also starts the API with an anonymous volume at `/data/files` and `Files__Local__RootPath=/data/files`, so the `Healthy` answer includes the `files-storage` check.
+<!--#endif-->
 
 What the script cannot rule out: it starts the image against an empty database, so the outbox, the recurring jobs, the other background services and the seeding run but have nothing to do, and a problem that appears only with data is not seen. The integration tests that start Production switch those services off.
 

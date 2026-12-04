@@ -126,6 +126,9 @@ A cleanup deletes what has outlived its retention (ADR 0028). The building block
   <!--#if (notifications)-->
   `NotificationsInboxCleanup`,
   <!--#endif-->
+  <!--#if (files)-->
+  `FilesOutboxCleanup`,
+  <!--#endif-->
   `AuditInboxCleanup`), and `IdempotencyKeysCleanup`.
 <!--#if (files)-->
 - **Blobs before rows.** The Files module's `FilesCleanup` (daily) is not a `BatchedCleanupJob`: a row may go only after its blobs, so it reads `Retention:BatchSize` rows at a time (keyset on `Id`), deletes their blobs, then deletes the rows whose blobs went, for at most `Jobs:MaxBatchesPerRun` batches a step. It also sweeps blobs no row owns ([Files module: Retention](../modules/files.md#retention)).

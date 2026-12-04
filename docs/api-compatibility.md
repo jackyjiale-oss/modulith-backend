@@ -43,7 +43,7 @@ On a pull request, `OpenApiBaselineTests.OpenApi_changes_are_compatible_with_the
 <!--#if (notifications && includeSample && files)-->
 The snapshot is committed, and `OpenApiSnapshotTests` keeps it equal to the document the host serves.
 <!--#endif-->
-A project generated with `--notifications false` or `--includeSample false` has no committed OpenAPI snapshot, so CI warns that the base branch has none and skips the gate, and the register test below (`Register_matches_the_committed_openapi_snapshot`) is not generated either, until the project adds its own snapshot test ([ADR 0011](adr/0011-in-repo-openapi-snapshot.md)) and commits its `verified.json`.
+A project generated with a module switched off (a module switch set to `false`) has no committed OpenAPI snapshot, so CI warns that the base branch has none and skips the gate, and the register test below (`Register_matches_the_committed_openapi_snapshot`) is not generated either, until the project adds its own snapshot test ([ADR 0011](adr/0011-in-repo-openapi-snapshot.md)) and commits its `verified.json`.
 
 What it classifies, with `$ref` resolved and `allOf` members merged. The request side is the parameters and the request body; the response side is the bodies of the `2xx` responses.
 

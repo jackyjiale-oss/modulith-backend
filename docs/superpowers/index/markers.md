@@ -2,7 +2,7 @@
 
 # Template switch markers
 
-Rows: 66
+Rows: 68
 
 | file | kinds | expressions |
 | --- | --- | --- |
@@ -12,10 +12,10 @@ Rows: 66
 | TemplateName.slnx | <!--#if | caching == "redis"; files; includeSample; notifications |
 | build/docker/Dockerfile | #if | caching == "redis"; files; includeSample; notifications |
 | build/scripts/check-commit-msg.sh | #if | files; includeSample; notifications |
-| build/scripts/container-verify.sh | #if | caching == "redis"; notifications |
-| build/template-content/CLAUDE.md | <!--#if | notifications |
-| build/template-content/README.md | <!--#if | caching == "redis"; includeSample; notifications |
-| docker-compose.yml | #if | caching == "redis"; notifications |
+| build/scripts/container-verify.sh | #if | caching == "redis"; files; notifications |
+| build/template-content/CLAUDE.md | <!--#if | files; notifications |
+| build/template-content/README.md | <!--#if | caching == "redis"; files; includeSample; notifications |
+| docker-compose.yml | #if | caching == "redis"; files; notifications |
 | docs/README.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
 | docs/adr/0018-in-process-integration-events-with-inbox.md | <!--#if | notifications |
 | docs/adr/0020-secrets-in-cross-module-events.md | <!--#if | notifications |
@@ -23,16 +23,18 @@ Rows: 66
 | docs/adr/0028-retention-policy-and-the-inbox-window.md | <!--#if | notifications |
 | docs/adr/0038-etag-over-editable-state.md | <!--#if | notifications |
 | docs/api-compatibility.md | <!--#if | notifications && includeSample && files |
-| docs/architecture/overview.md | %%#if, <!--#if | caching == "redis"; files; includeSample; includeSample && notifications; notifications |
+| docs/architecture/overview.md | %%#if, <!--#if | caching == "redis"; files; includeSample; includeSample && notifications && files; notifications |
 | docs/building-blocks/application-common.md | <!--#if | includeSample |
 | docs/building-blocks/infrastructure-common.md | <!--#if | caching == "redis"; files; includeSample; notifications |
 | docs/building-blocks/platform-redis.md | <!--#if | notifications |
 | docs/building-blocks/web-common.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
 | docs/coding-conventions.md | <!--#if | notifications |
-| docs/deployment/docker.md | <!--#if | notifications |
-| docs/deployment/production-checklist.md | <!--#if | caching == "redis"; notifications |
+| docs/deployment/docker.md | <!--#if | files; notifications |
+| docs/deployment/iis.md | <!--#if | files |
+| docs/deployment/production-checklist.md | <!--#if | caching == "redis"; files; notifications |
 | docs/modules/audit.md | <!--#if | includeSample; notifications; notifications && includeSample && files |
 | docs/modules/auth.md | <!--#if | caching == "redis"; files; includeSample; notifications |
+| docs/modules/files.md | <!--#if | notifications && includeSample && files |
 | docs/modules/notifications.md | <!--#if | caching == "redis" |
 | docs/modules/sample.md | <!--#if | notifications && files |
 | docs/runbooks/dead-letter-replay.md | <!--#if | notifications |

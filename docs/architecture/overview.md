@@ -17,7 +17,10 @@ flowchart TD
         Sample["TemplateName.Modules.Sample<br/>Domain · Application · Infrastructure · Endpoints"]
         %%#endif
         Audit["TemplateName.Modules.Audit<br/>Domain · Application · Infrastructure · Endpoints"]
-        Contracts["TemplateName.Modules.{Module}.Contracts<br/>integration events, public interfaces<br/>(Auth today)"]
+        %%#if (files)
+        Files["TemplateName.Modules.Files<br/>Domain · Application · Infrastructure · Endpoints"]
+        %%#endif
+        Contracts["TemplateName.Modules.{Module}.Contracts<br/>integration events, public interfaces<br/>(one per module that offers any)"]
     end
 
     subgraph BuildingBlocks["Building blocks (src/BuildingBlocks)"]
@@ -38,6 +41,9 @@ flowchart TD
     Api --> Sample
     %%#endif
     Api --> Audit
+    %%#if (files)
+    Api --> Files
+    %%#endif
     Api --> Web
     Api --> Infra
     Api --> App
@@ -50,6 +56,9 @@ flowchart TD
     %%#endif
     %%#if (notifications)
     Notifications -. "reads Auth only via" .-> Contracts
+    %%#endif
+    %%#if (files)
+    Files -. "other modules only via" .-> Contracts
     %%#endif
     Auth --> Web
     Auth --> Infra
@@ -65,6 +74,12 @@ flowchart TD
     Audit --> Infra
     Audit --> App
     Audit --> Kernel
+    %%#if (files)
+    Files --> Web
+    Files --> Infra
+    Files --> App
+    Files --> Kernel
+    %%#endif
     %%#if (includeSample)
     Sample --> Web
     Sample --> Infra
@@ -94,6 +109,9 @@ flowchart TD
   <!--#endif-->
 <!--#if (notifications)-->
 - **Notifications** ([`docs/modules/notifications.md`](../modules/notifications.md)) is the module through which every message the template sends goes (Auth sends no email itself): it consumes the integration events other modules publish and renders and delivers them by email and in-app in the recipient's language. It holds the code-defined notification type catalog with its embedded templates, the recipient culture and time zone rules, its `notify` schema, the consumers of Auth's integration events (which create notification and delivery rows through its inbox), the delivery worker with the email (SMTP, `Notifications:Email`) and in-app channels, the inbox, preference and hub-ticket APIs, the SignalR hub (`/hubs/notifications`) that pushes new in-app notifications, and the administrator's delivery list and retry. It references `TemplateName.Modules.Auth.Contracts` only, never the Auth module, and no module references it.
+<!--#endif-->
+<!--#if (files)-->
+- **Files** ([`docs/modules/files.md`](../modules/files.md)) stores uploaded images, documents and video in the `files` schema and a private local store outside the site (`Files:Local:RootPath`): a streamed multipart upload checked by content, a scan seam, images re-encoded without their metadata and given a WebP thumbnail, owner-only downloads with Range support, a per-user quota and a cleanup job ([ADR 0044](../adr/0044-file-storage-module.md)). Its `TemplateName.Modules.Files.Contracts` project holds `IFileDirectory` and `FileDeletedIntegrationEvent`, through which another module attaches a file by its id; it references no module.
 <!--#endif-->
 - **Audit** ([`docs/modules/audit.md`](../modules/audit.md)) keeps the audit trail: who changed which field of which record, from which value to which, in the `audit` schema, read through `GET /api/v1/admin/audit/trails`. It is one project with no `.Contracts` project (it offers nothing to other modules), no `Resources/` folder and no error code. It references no module and no module references it: an entity marked `[Audited]` in any module has its changes written, in the same save, to that module's own outbox, and the Audit module consumes them as `EntityChangesRecordedIntegrationEvent` (defined in `Application.Common`) through its inbox. Auth's security log (`auth.AuthAuditLogs`) is a different log and stays in Auth (ADR 0030).
 - **Building blocks** ([`shared-kernel`](../building-blocks/shared-kernel.md), [`application-common`](../building-blocks/application-common.md), [`infrastructure-common`](../building-blocks/infrastructure-common.md), [`web-common`](../building-blocks/web-common.md)) hold everything every module needs.
@@ -145,6 +163,9 @@ Work that does not belong to a request runs in hosted services of the API proces
 - **The delivery worker** of the Notifications module sends emails and writes the in-app inbox ([Notifications](../modules/notifications.md#background-processing)).
 <!--#endif-->
 - **The recurring-job scheduler** (`RecurringJobBackgroundService`, ADR 0026) runs the jobs that `AddRecurringJob` registered, one instance at a time per job, and records each run in `platform.JobStates`. Today every job is a cleanup that deletes what has outlived its retention in bounded batches: the outbox and inbox of each context, `platform.IdempotencyKeys`, and the modules' own tables ([`infrastructure-common`](../building-blocks/infrastructure-common.md#cleanup-jobs), ADR 0028).
+<!--#if (files)-->
+  The Files module's `FilesCleanup` also deletes blobs from the storage root: those of purged rows, abandoned uploads and blobs no row owns ([Files: Retention](../modules/files.md#retention)).
+<!--#endif-->
 
 State that is shared between instances is per instance by default: the permission cache and the rate-limit counters.
 <!--#if (notifications)-->
@@ -169,14 +190,17 @@ One SQL Server database, one schema per owner, each with its own `__EFMigrations
 <!--#if (includeSample)-->
 | `sample` | Sample module | `SampleDbContext` | `LeaveRequests`, `OutboxMessages`, `OutboxMessageConsumers` | `src/Modules/Sample/TemplateName.Modules.Sample/Infrastructure/Persistence/Migrations/` |
 <!--#endif-->
+<!--#if (files)-->
+| `files` | Files module | `FilesDbContext` | `FileObjects`, `OutboxMessages`, `OutboxMessageConsumers` (the blobs are outside the database, under `Files:Local:RootPath`) | `src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Persistence/Migrations/` |
+<!--#endif-->
 | `audit` | Audit module | `AuditDbContext` | `AuditTrails`, `InboxMessages` (no outbox) | `src/Modules/Audit/TemplateName.Modules.Audit/Infrastructure/Persistence/Migrations/` |
 
 `MigrateModuleDatabasesAsync` applies every registered context's migrations in registration order (`platform` first, because `AddInfrastructureCommon` registers it before any module). The tables of each module are described in its document; `platform.IdempotencyKeys` in [`infrastructure-common`](../building-blocks/infrastructure-common.md#idempotency) and `platform.JobStates` under [recurring jobs](../building-blocks/infrastructure-common.md#recurring-jobs).
 
 ## Cross-module communication
 
-<!--#if (includeSample && notifications)-->
-There are four modules today (Sample, Auth, Notifications and Audit).
+<!--#if (includeSample && notifications && files)-->
+There are five modules today (Sample, Auth, Notifications, Audit and Files).
 <!--#endif-->
 Auth's outbox handlers turn ten domain events into the integration events of `TemplateName.Modules.Auth.Contracts`, which also holds `IUserContactDirectory` (see [`docs/modules/auth.md`](../modules/auth.md#events)).
 <!--#if (notifications)-->
@@ -184,6 +208,9 @@ Notifications references that project only and consumes the events through its i
 <!--#endif-->
 <!--#if (includeSample)-->
 Sample uses neither.
+<!--#endif-->
+<!--#if (files)-->
+The Files module's `TemplateName.Modules.Files.Contracts` holds `IFileDirectory` (is this file usable by this user?) and `FileDeletedIntegrationEvent`, which its outbox publishes when a file is deleted; a module that attaches files references that project, stores only the file's id and handles the event through its inbox ([Files: Attaching a file in your module](../modules/files.md#attaching-a-file-in-your-module)). No module uses them yet.
 <!--#endif-->
 The Audit module is fed differently: its input event, `EntityChangesRecordedIntegrationEvent`, is defined in `Application.Common` (not in a module's contracts, because every module's outbox publishes it and Audit must not reference every module's contracts), and every module's outbox runs one handler for it, registered once for the host. A contracts project references only `TemplateName.SharedKernel` and holds only public sealed records, enums and interfaces (`ContractsTests`).
 <!--#if (notifications)-->
@@ -263,5 +290,5 @@ The rules for when a boundary is crossed:
 | [0042](../adr/0042-key-ring-protected-by-a-certificate.md) | The Data Protection key ring is wrapped with a certificate; outside Development and Testing the host refuses to start without a usable one or with a plaintext key in the ring |
 | [0043](../adr/0043-version-1-0-and-what-the-package-promises.md) | Version 1.0: what a major version of the package protects (package ID, template identities and short names, parameters and their values, the .NET major, the built-in HTTP API, `modulith-module` within a major); graduation from the candidates by `prerelease: false` |
 <!--#if (files)-->
-| [0044](../adr/0044-file-storage-module.md) | File uploads (proposed): an optional module with a private local store, streamed multipart uploads and SkiaSharp (MIT) for images; the licence, native-asset, ADR 0043 and IIS request-limit findings |
+| [0044](../adr/0044-file-storage-module.md) | File uploads: an optional module with a private local store, streamed multipart uploads and SkiaSharp (MIT) for images; a type policy by content, WebP thumbnails, an orphan sweep and a shipped `web.config` for the IIS request limit |
 <!--#endif-->

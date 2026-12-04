@@ -257,7 +257,7 @@ The endpoint decides which OpenTelemetry services are registered, so it is **rea
 
 | Key | Default | Meaning |
 |---|---|---|
-| `Kestrel:Limits:MaxRequestBodySize` | `10485760` (10 MiB) | Largest request body; larger bodies are rejected. |
+| `Kestrel:Limits:MaxRequestBodySize` | `10485760` (10 MiB) | Largest request body; larger bodies are rejected. Kestrel only: under IIS in-process the server's own default (30,000,000 bytes) applies instead ([`iis.md`](../deployment/iis.md#request-size-limits)). |
 
 `Program.cs` binds the whole `Kestrel` section to `KestrelServerOptions` explicitly (Kestrel itself binds only endpoints from it), so any `Kestrel:Limits:*` key works.
 
@@ -359,7 +359,7 @@ The Files module's storage and limits ([ADR 0044](../adr/0044-file-storage-modul
 | `Provider` | `local` | `local` | The storage provider; the file system is the only one. |
 | `Local:RootPath` | empty | outside Development and Testing: set, absolute, outside the content root, an existing folder the process can write to | Where the blobs live. Must be outside the site and the content root: the IIS script mirrors the publish folder over the site with `robocopy /MIR`, so a store inside it would be erased on every deploy. In Development and Testing an empty value means a `TemplateName.Files` folder under the system temp path, which the host creates on start when it is missing (a configured root is never created). Set `Files__Local__RootPath` in the environment; in the Docker image it is a mounted volume. |
 | `Kinds:{Image\|Document\|Video}:Extensions` | `jpg, png, webp, gif` / `pdf, docx, xlsx, csv, txt` / `mp4, webm` | every kind present and non-empty; no dot, lower case; never `svg`, `html` or kin; one kind per extension | The accepted extensions. An upload is also checked by its content, not by the extension alone. |
-| `Kinds:{Image\|Document\|Video}:MaxBytes` | `10485760` (10 MiB) / `26214400` (25 MiB) / `524288000` (500 MiB) | greater than zero | The largest accepted file of the kind. |
+| `Kinds:{Image\|Document\|Video}:MaxBytes` | `10485760` (10 MiB) / `26214400` (25 MiB) / `524288000` (500 MiB) | greater than zero | The largest accepted file of the kind. The largest of the three plus 1 MiB is the upload route's request body limit; on IIS, `maxAllowedContentLength` in the host's `web.config` must be at least that ([`iis.md`](../deployment/iis.md#request-size-limits)), and a proxy in front needs the same. |
 | `Images:MaxPixels` | `50000000` | greater than zero | The most pixels (width times height) an image may have. |
 | `Images:ThumbnailLongEdge` | `320` | greater than zero | The longer side of a generated thumbnail, in pixels. |
 | `MaxBytesPerUser` | `1073741824` (1 GiB) | greater than zero | The most bytes one user may keep in files that are not deleted. |

@@ -128,7 +128,7 @@ the Sample module's `sample.leave_request.view`, `.create` and `.approve` ([Samp
 the Notifications module's `notifications.delivery.view` and `notifications.delivery.retry` ([Notifications module](notifications.md#permissions)) and
 <!--#endif-->
 <!--#if (files)-->
-the Files module's `files.files.view` and `files.files.delete` ([Files module](files.md)) and
+the Files module's `files.files.view` and `files.files.delete` ([Files module](files.md#permissions)) and
 <!--#endif-->
 the Audit module's `audit.trails.view` ([Audit module](audit.md#endpoints)).
 
