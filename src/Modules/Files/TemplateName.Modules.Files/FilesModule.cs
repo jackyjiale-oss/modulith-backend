@@ -9,7 +9,9 @@ using TemplateName.Infrastructure.Common.Outbox;
 using TemplateName.Infrastructure.Common.Persistence;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Abstractions;
+using TemplateName.Modules.Files.Infrastructure;
 using TemplateName.Modules.Files.Infrastructure.Persistence;
+using TemplateName.Modules.Files.Infrastructure.Storage;
 using TemplateName.Modules.Files.Resources;
 
 namespace TemplateName.Modules.Files;
@@ -19,8 +21,8 @@ public static class FilesModule
 {
     /// <summary>
     /// Registers the module's context (schema <c>files</c>), outbox, handlers and validators, repository, error messages
-    /// (<c>FilesErrorMessages</c>), permission source and unit of work. Call it after <c>AddInfrastructureCommon</c> and before
-    /// <c>AddApplicationDecorators</c>.
+    /// (<c>FilesErrorMessages</c>), permission source, unit of work and storage settings (<c>Files</c>, see <see cref="AddStorage"/>).
+    /// Call it after <c>AddInfrastructureCommon</c> and before <c>AddApplicationDecorators</c>.
     /// </summary>
     public static IServiceCollection AddFilesModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -32,12 +34,27 @@ public static class FilesModule
         services.AddOutbox<FilesDbContext>(assembly);
         services.AddApplicationHandlers(assembly);
         services.AddErrorMessages<FilesErrorMessages>();
+        AddStorage(services, configuration);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPermissionSource, FilesPermissionSource>());
 
         services.AddScoped<IFileObjectRepository, FileObjectRepository>();
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<FilesDbContext>());
 
         return services;
+    }
+
+    /// <summary>
+    /// Registers <c>Files</c> (validated on start: a missing or non-positive limit, a script-capable extension or a negative retention is
+    /// refused) and <c>FilesStorageStartupCheck</c>, which refuses to start the host outside Development and Testing when
+    /// <c>Files:Local:RootPath</c> is missing, relative, inside the content root or not writable.
+    /// </summary>
+    internal static void AddStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<FilesOptions>()
+            .Bind(configuration.GetSection(FilesOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHostedService<FilesStorageStartupCheck>();
     }
 
     /// <summary>Maps the module's endpoints; <paramref name="app"/> is the host's <c>/api/v1</c> group. Nothing is mapped yet.</summary>

@@ -90,6 +90,14 @@ internal static class ProductionHosts
             ["Auth:Jwt:SigningKeys:0:PrivateKeyPem"] = pem,
         };
 
+        //#if (files)
+        // Outside Development and Testing the Files module refuses to start without an existing, writable folder outside the content root.
+        var filesRoot = Path.Combine(Path.GetTempPath(), "production-files-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(filesRoot);
+        TemporaryDirectories.Add(filesRoot);
+        settings["Files:Local:RootPath"] = filesRoot;
+        //#endif
+
         if (withCertificate)
         {
             // The host reads the factory's fake clock, which starts in January 2026: the certificate is valid around that instant.

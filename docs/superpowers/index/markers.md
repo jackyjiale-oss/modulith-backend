@@ -2,7 +2,7 @@
 
 # Template switch markers
 
-Rows: 63
+Rows: 64
 
 | file | kinds | expressions |
 | --- | --- | --- |
@@ -36,10 +36,10 @@ Rows: 63
 | docs/modules/notifications.md | <!--#if | caching == "redis" |
 | docs/modules/sample.md | <!--#if | notifications && files |
 | docs/runbooks/dead-letter-replay.md | <!--#if | notifications |
-| docs/services/api.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample && files |
+| docs/services/api.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
 | src/Host/TemplateName.Api/Program.cs | //#if | caching == "redis"; files; includeSample; notifications |
 | src/Host/TemplateName.Api/TemplateName.Api.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |
-| src/Host/TemplateName.Api/appsettings.json | //#if | caching == "redis"; notifications |
+| src/Host/TemplateName.Api/appsettings.json | //#if | caching == "redis"; files; notifications |
 | tests/TemplateName.ArchitectureTests/ApiVersionRegisterTests.cs | //#if | notifications && includeSample && files |
 | tests/TemplateName.ArchitectureTests/Assemblies.cs | //#if | caching == "redis"; files; includeSample; notifications |
 | tests/TemplateName.ArchitectureTests/AuditingTests.cs | //#if | files; includeSample |
@@ -61,6 +61,7 @@ Rows: 63
 | tests/TemplateName.IntegrationTests/Inbox/InboxCleanupJobTests.cs | //#if | notifications |
 | tests/TemplateName.IntegrationTests/Infrastructure/IntegrationTestBase.cs | //#if | notifications |
 | tests/TemplateName.IntegrationTests/Infrastructure/IntegrationTestWebAppFactory.cs | //#if | notifications |
+| tests/TemplateName.IntegrationTests/Infrastructure/ProductionHosts.cs | //#if | files |
 | tests/TemplateName.IntegrationTests/Localization/LocalizationTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Notifications/AdminDeliveryTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Outbox/OutboxCleanupJobTests.cs | //#if | includeSample |
