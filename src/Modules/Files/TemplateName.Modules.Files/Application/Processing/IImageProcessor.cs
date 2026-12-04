@@ -8,10 +8,12 @@ internal sealed record ImageResult(Stream Reencoded, Stream Thumbnail, int Width
 
 /// <summary>
 /// Re-encodes uploaded images (spec "Upload flow", step 5): the dimensions are read from the header and checked against
-/// <c>Files:Images:MaxPixels</c> before any decode, the pixels are decoded with the EXIF orientation applied and encoded afresh in the
-/// same format, which drops EXIF, XMP, ICC profiles, comments and anything after the image's end, and a thumbnail is made at
-/// <c>Files:Images:ThumbnailLongEdge</c>. A GIF is kept as uploaded (only its first frame is decoded, to prove it is an image and make the
-/// thumbnail), so its metadata and any trailing bytes are not stripped.
+/// <c>Files:Images:MaxPixels</c> before any decode, the pixels are decoded into sRGB (converted from any embedded profile) with the EXIF
+/// orientation applied and encoded afresh in the same format, which drops EXIF, XMP, the original ICC profile, comments and anything after
+/// the image's end, and a thumbnail is made at <c>Files:Images:ThumbnailLongEdge</c>. A GIF is kept as uploaded (only its first frame is
+/// decoded, to prove it is an image and make the thumbnail), so its metadata and any trailing bytes are not stripped. An animated WebP or
+/// APNG is flattened to its first frame; only a GIF keeps its animation. Re-encoding can make a file larger (a palette PNG becomes RGBA, a
+/// lossless WebP becomes lossy), so the stored size may exceed the kind's <c>MaxBytes</c>, which is checked only at upload.
 /// </summary>
 internal interface IImageProcessor
 {

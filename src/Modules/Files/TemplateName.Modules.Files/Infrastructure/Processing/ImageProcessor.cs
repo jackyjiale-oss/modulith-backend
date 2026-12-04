@@ -9,9 +9,10 @@ namespace TemplateName.Modules.Files.Infrastructure.Processing;
 /// The SkiaSharp <see cref="IImageProcessor"/> (ADR 0044). The upload, at most <c>Files:Kinds:Image:MaxBytes</c>, is read into memory;
 /// the codec reads the dimensions from the header and an image over <c>Files:Images:MaxPixels</c> is refused before a pixel is decoded,
 /// which also bounds the decode's memory (four bytes a pixel, twice over when the orientation needs a rotated copy). JPEG, PNG and WebP
-/// are decoded with <see cref="SKCodec.EncodedOrigin"/> applied (Skia does not apply it, so a phone photo would otherwise come out
-/// sideways) and encoded afresh in their own format: JPEG and WebP at quality 90, PNG lossless. Nothing of the original survives but the
-/// pixels: no EXIF (location, camera), XMP, ICC profile, comment or bytes after the image's end. A GIF is not re-encoded, because Skia
+/// are decoded into sRGB (converted from any embedded profile) with <see cref="SKCodec.EncodedOrigin"/> applied (Skia does not apply it,
+/// so a phone photo would otherwise come out sideways) and encoded afresh in their own format: JPEG and WebP at quality 90, PNG lossless.
+/// Nothing of the original survives but the pixels: no EXIF (location, camera), XMP, original ICC profile, comment or bytes after the
+/// image's end (the JPEG and WebP encoders write an sRGB profile of their own). A GIF is not re-encoded, because Skia
 /// cannot encode GIF and a change of type would break animation: its first frame is decoded, to prove it is an image and to make the
 /// thumbnail, and the bytes are kept as uploaded, metadata and trailing data included. Every thumbnail is a WebP (which keeps
 /// transparency) at most <c>Files:Images:ThumbnailLongEdge</c> on its longer side, never larger than the image.
@@ -20,6 +21,9 @@ internal sealed class ImageProcessor(IOptions<FilesOptions> options) : IImagePro
 {
     private const int Quality = 90;
     private const int ThumbnailQuality = 80;
+
+    // Skia's shared sRGB instance; every decode targets it.
+    private static readonly SKColorSpace Srgb = SKColorSpace.CreateSrgb();
 
     public string ThumbnailContentType => "image/webp";
 
@@ -87,14 +91,19 @@ internal sealed class ImageProcessor(IOptions<FilesOptions> options) : IImagePro
         _ => throw new ImageProcessingException($"'{sniffedContentType}' is not an image type this processor handles."),
     };
 
-    /// <summary>Decodes the whole image (the first frame of an animation); anything short of a complete decode is refused.</summary>
+    /// <summary>
+    /// Decodes the whole image (the first frame of an animation) into sRGB; anything short of a complete decode is refused. The
+    /// destination colour space makes the codec convert from the image's embedded profile (Display P3 from a phone, Adobe RGB from a
+    /// camera), so the colours stay right once the profile is dropped and a viewer reads the pixels as sRGB.
+    /// </summary>
     private static SKBitmap Decode(SKCodec codec)
     {
         var info = new SKImageInfo(
             codec.Info.Width,
             codec.Info.Height,
             SKColorType.Rgba8888,
-            codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul);
+            codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul,
+            Srgb);
         var bitmap = new SKBitmap();
         try
         {

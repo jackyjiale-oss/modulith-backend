@@ -52,7 +52,8 @@ None.
 `FileUploadedDomainEventHandler` (`Application/Processing/`) runs from the Files outbox after an upload is saved. Delivery is at least once, so it does nothing to a file that is deleted or no longer `Scanning`. It passes the blob to `IFileScanner`; an `Infected` verdict quarantines the file. A document or video then becomes `Available` with its bytes untouched. An image goes to `IImageProcessor` (SkiaSharp, `Infrastructure/Processing/ImageProcessor.cs`, ADR 0044):
 
 - The dimensions are read from the header. An image over `Files:Images:MaxPixels` is quarantined before any pixel is decoded, and so is an image that does not decode.
-- JPEG, PNG and WebP are decoded with the EXIF orientation applied and encoded again in their own format (JPEG and WebP at quality 90). This drops EXIF (location, camera), XMP, ICC profiles, comments and any bytes after the image's end.
+- JPEG, PNG and WebP are decoded into sRGB, converted from any embedded colour profile, with the EXIF orientation applied. They are then encoded again in their own format (JPEG and WebP at quality 90). This drops EXIF (location, camera), XMP, the original ICC profile, comments and any bytes after the image's end. The JPEG and WebP encoders write a small sRGB profile of their own.
+- An animated WebP or APNG is flattened to its first frame; only a GIF keeps its animation. Re-encoding can make a file larger (a palette PNG becomes RGBA, a lossless WebP becomes lossy), so the stored size may exceed the kind's `MaxBytes`, which is checked only at upload.
 - A GIF is kept as uploaded, because Skia cannot encode GIF and a change of type would break animation. Only its first frame is decoded, to prove it is an image. Its metadata and any trailing bytes are **not** stripped.
 - Every image gets a WebP thumbnail (`IImageProcessor.ThumbnailContentType`, `image/webp`) at most `Files:Images:ThumbnailLongEdge` on its longer side. A smaller image is never scaled up.
 

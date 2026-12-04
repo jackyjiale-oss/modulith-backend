@@ -79,6 +79,39 @@ public sealed class ImageProcessorTests
         IsRed(bitmap.GetPixel(25, 25)).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(SKEncodedImageFormat.Png, "image/png", 2)]
+    [InlineData(SKEncodedImageFormat.Jpeg, "image/jpeg", 6)]
+    [InlineData(SKEncodedImageFormat.Webp, "image/webp", 6)]
+    public async Task Wide_gamut_pixels_are_converted_to_srgb_before_the_profile_is_dropped(
+        SKEncodedImageFormat format, string contentType, int tolerance)
+    {
+        // A saturated orange stored as Display P3 values; read as sRGB without conversion, it would look duller.
+        var raw = new SKColor(200, 100, 50);
+        var source = ImageFixtures.Solid(format, raw, ImageFixtures.DisplayP3());
+        ImageFixtures.HasIccProfile(source).ShouldBeTrue();
+        var expected = ImageFixtures.PixelInSrgb(source);
+        Distance(expected, raw).ShouldBeGreaterThan(3 * tolerance, "the fixture must make the conversion visible");
+
+        var result = await ReencodeAsync(source, contentType);
+
+        var output = ReadAll(result.Reencoded);
+        ImageFixtures.HasApp1(output).ShouldBeFalse();
+        using (var codec = SKCodec.Create(new MemoryStream(output)))
+        {
+            // No profile, or an sRGB one; either way a viewer reads the pixels as sRGB.
+            (codec.Info.ColorSpace is null || codec.Info.ColorSpace.IsSrgb).ShouldBeTrue();
+        }
+
+        using var decoded = SKBitmap.Decode(output);
+        var actual = decoded.GetPixel(decoded.Width / 2, decoded.Height / 2);
+        Distance(actual, expected).ShouldBeLessThanOrEqualTo(tolerance);
+        Distance(actual, raw).ShouldBeGreaterThan(tolerance);
+
+        using var thumbnail = SKBitmap.Decode(ReadAll(result.Thumbnail));
+        Distance(thumbnail.GetPixel(0, 0), expected).ShouldBeLessThanOrEqualTo(tolerance);
+    }
+
     [Fact]
     public async Task Over_pixel_cap_returns_null_from_the_header()
     {
@@ -153,6 +186,10 @@ public sealed class ImageProcessorTests
     }
 
     private static bool IsRed(SKColor color) => color.Red > 200 && color.Blue < 60;
+
+    /// <summary>The largest difference between the two colours in any channel.</summary>
+    private static int Distance(SKColor a, SKColor b)
+        => Math.Max(Math.Abs(a.Red - b.Red), Math.Max(Math.Abs(a.Green - b.Green), Math.Abs(a.Blue - b.Blue)));
 
     private static byte[] ReadAll(Stream stream)
     {

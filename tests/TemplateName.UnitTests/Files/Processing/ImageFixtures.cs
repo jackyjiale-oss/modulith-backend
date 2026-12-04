@@ -39,6 +39,44 @@ internal static class ImageFixtures
 
     internal static byte[] Png(int width, int height) => Encode(SKEncodedImageFormat.Png, width, height);
 
+    /// <summary>Display P3 (sRGB transfer curve, P3 primaries): the space of most phone photos.</summary>
+    internal static SKColorSpace DisplayP3() => SKColorSpace.CreateRgb(SKColorSpaceTransferFn.Srgb, SKColorSpaceXyz.DisplayP3);
+
+    /// <summary>
+    /// A <paramref name="size"/>-pixel square of <paramref name="color"/> whose pixels are in <paramref name="colorSpace"/>, encoded in
+    /// <paramref name="format"/>; the encoder embeds the space as an ICC profile.
+    /// </summary>
+    internal static byte[] Solid(SKEncodedImageFormat format, SKColor color, SKColorSpace colorSpace, int size = 32)
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Opaque, colorSpace));
+        // The channel values are written as they are: Erase or a canvas would convert the (sRGB) colour into the space first.
+        var pixels = bitmap.GetPixelSpan();
+        for (var offset = 0; offset < pixels.Length; offset += 4)
+        {
+            pixels[offset] = color.Red;
+            pixels[offset + 1] = color.Green;
+            pixels[offset + 2] = color.Blue;
+            pixels[offset + 3] = 255;
+        }
+
+        using var data = bitmap.Encode(format, 100);
+        return data.ToArray();
+    }
+
+    /// <summary>What Skia makes of <paramref name="encoded"/>'s pixel (0, 0) converted into sRGB: the value a correct conversion must give.</summary>
+    internal static SKColor PixelInSrgb(byte[] encoded)
+    {
+        using var codec = SKCodec.Create(new MemoryStream(encoded));
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
+        using var bitmap = new SKBitmap(info);
+        codec.GetPixels(info, bitmap.GetPixels()).ShouldBe(SKCodecResult.Success);
+        return bitmap.GetPixel(0, 0);
+    }
+
+    /// <summary>Whether <paramref name="encoded"/> carries an ICC profile: a PNG iCCP chunk, a JPEG APP2 ICC_PROFILE segment or a WebP ICCP chunk.</summary>
+    internal static bool HasIccProfile(byte[] encoded)
+        => Contains(encoded, "iCCP"u8) || Contains(encoded, "ICC_PROFILE"u8) || Contains(encoded, "ICCP"u8);
+
     /// <summary>
     /// <paramref name="jpeg"/> with a hand-built APP1 Exif segment right after the SOI marker: a Make of <see cref="ExifMarker"/>, the
     /// given orientation and a GPS IFD holding a latitude reference.
