@@ -13,7 +13,8 @@ namespace TemplateName.Modules.Files.Application.Processing;
 /// writes a thumbnail, then stores the final size and checksum and sets <see cref="FileStatus.Available"/> or
 /// <see cref="FileStatus.Quarantined"/>. Delivery is at least once, so a file that is gone (deleted) or no longer
 /// <see cref="FileStatus.Scanning"/> is left alone. An infected file, an image over the pixel cap and an undecodable image are
-/// quarantined, and their blob stays for the retention sweep; any other failure throws, and the outbox retries.
+/// quarantined, and their blob stays for the retention sweep; so is a file whose blob is missing. Any other failure throws, and the
+/// outbox retries.
 /// </summary>
 internal sealed partial class FileUploadedDomainEventHandler(
     IFileObjectRepository repository,
@@ -32,8 +33,22 @@ internal sealed partial class FileUploadedDomainEventHandler(
             return;
         }
 
+        Stream stored;
+        try
+        {
+            stored = await storage.OpenReadAsync(file.StorageKey, cancellationToken);
+        }
+        catch (FileNotFoundException)
+        {
+            // The ambiguous commit: the upload's save threw after the database had committed, so the upload deleted the blob and the
+            // row stayed. A retry would never find it; quarantine the file so it stops counting as Scanning and retention reclaims it.
+            LogBlobMissing(logger, file.Id);
+            await QuarantineAsync(file, cancellationToken);
+            return;
+        }
+
         ScanVerdict verdict;
-        await using (var content = await storage.OpenReadAsync(file.StorageKey, cancellationToken))
+        await using (var content = stored)
         {
             verdict = await scanner.ScanAsync(content, cancellationToken);
         }
@@ -133,6 +148,9 @@ internal sealed partial class FileUploadedDomainEventHandler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "File {FileId} was reported infected and is quarantined")]
     private static partial void LogInfected(ILogger logger, Guid fileId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "File {FileId} has no stored blob (its upload's save outcome was ambiguous) and is quarantined")]
+    private static partial void LogBlobMissing(ILogger logger, Guid fileId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Image {FileId} could not be decoded and is quarantined")]
     private static partial void LogUndecodable(ILogger logger, Exception exception, Guid fileId);

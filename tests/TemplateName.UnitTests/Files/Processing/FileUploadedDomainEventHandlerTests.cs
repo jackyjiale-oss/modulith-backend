@@ -274,6 +274,34 @@ public sealed class FileUploadedDomainEventHandlerTests
     }
 
     [Fact]
+    public async Task A_scanning_file_whose_blob_is_missing_is_quarantined_without_an_exception()
+    {
+        // The ambiguous commit: the upload's save threw after the database committed, so the upload deleted the blob and the row stayed.
+        var file = Stored(ImageFixtures.Jpeg(64, 64), "image/jpeg", FileKind.Image);
+        _storage.Blobs.Remove(file.StorageKey);
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Quarantined);
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Blobs.ShouldBeEmpty();
+        await _scanner.DidNotReceiveWithAnyArgs().ScanAsync(default!, Ct);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_storage_failure_other_than_a_missing_blob_propagates_for_outbox_retry()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("%PDF-1.4"), "application/pdf", FileKind.Document);
+        _storage.OpenReadFailure = new IOException("share unreachable");
+
+        await Should.ThrowAsync<IOException>(() => HandleAsync(file));
+
+        file.Status.ShouldBe(FileStatus.Scanning);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
     public async Task A_failed_save_removes_the_new_thumbnail_and_propagates()
     {
         var file = Stored(ImageFixtures.Png(40, 40), "image/png", FileKind.Image);
@@ -342,8 +370,12 @@ public sealed class FileUploadedDomainEventHandlerTests
             Blobs[key] = buffer.ToArray();
         }
 
+        /// <summary>When set, every open throws it, as an unreachable store does.</summary>
+        public Exception? OpenReadFailure { get; set; }
+
         public Task<Stream> OpenReadAsync(string key, CancellationToken cancellationToken)
-            => Blobs.TryGetValue(key, out var bytes)
+            => OpenReadFailure is not null ? throw OpenReadFailure
+            : Blobs.TryGetValue(key, out var bytes)
                 ? Task.FromResult<Stream>(new MemoryStream(bytes, writable: false))
                 : throw new FileNotFoundException(key);
 
