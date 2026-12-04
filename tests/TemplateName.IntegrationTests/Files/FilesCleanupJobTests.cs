@@ -332,14 +332,106 @@ public sealed class FilesCleanupJobTests(IntegrationTestWebAppFactory factory) :
             orphans.Add(await WriteBlobAsync(storage, FileStorageKeys.NewFinal(Now), TimeSpan.FromDays(2)));
         }
 
-        // Two keys per lookup and one batch per run for the row steps: the sweep still reads the whole window, so the owned blobs listed
-        // first cannot keep the orphans after them from ever being reached.
-        var result = await RunAsync(storage, batchSize: 2, maxBatchesPerRun: 1);
+        // Two keys per lookup, and a per-run cap of eight orphan deletions (2 x 4): the sweep still reads the whole window, so the owned
+        // blobs listed first cannot keep the orphans after them from ever being reached.
+        var result = await RunAsync(storage, batchSize: 2, maxBatchesPerRun: 4);
 
         result.Processed.ShouldBe(7);
         orphans.ShouldAllBe(key => !BlobExists(key));
         BlobExists(owned.StorageKey).ShouldBeTrue();
         BlobExists(owned.ThumbnailStorageKey!).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task An_empty_table_skips_the_orphan_sweep_with_one_warning_and_every_blob_stays()
+    {
+        // A root paired with an empty database (a failover to a freshly migrated one, a mistyped connection string): every blob would
+        // look unowned.
+        var storage = Storage();
+        var blobs = new List<string>
+        {
+            await WriteBlobAsync(storage, FileStorageKeys.NewFinal(Now), TimeSpan.FromDays(2)),
+            await WriteBlobAsync(storage, FileStorageKeys.NewFinal(Now.AddMonths(-1)), TimeSpan.FromDays(20)),
+            await WriteBlobAsync(storage, FileStorageKeys.NewFinal(Now.AddMonths(-2)), TimeSpan.FromDays(50)),
+        };
+        var logger = new CapturingLogger();
+
+        var result = await RunAsync(storage, logger: logger);
+
+        result.Processed.ShouldBe(0);
+        blobs.ShouldAllBe(key => BlobExists(key));
+        var warning = logger.Entries.ShouldHaveSingleItem();
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.Message.ShouldContain("no rows");
+        warning.Message.ShouldContain("exactly one database");
+    }
+
+    [Fact]
+    public async Task A_mass_orphan_signature_stops_the_sweep_before_its_first_delete_with_one_warning()
+    {
+        // 250 old blobs of which 10 are owned: a root paired with the wrong database. The first full lookup already trips the brake.
+        var storage = Storage();
+        var owned = await SeedManyAsync(storage, 10, TimeSpan.FromDays(2));
+        var orphans = await WriteOrphansAsync(storage, 240);
+        var logger = new CapturingLogger();
+
+        var result = await RunAsync(storage, logger: logger);
+
+        result.Processed.ShouldBe(0);
+        orphans.ShouldAllBe(key => BlobExists(key));
+        owned.ShouldAllBe(file => BlobExists(file.StorageKey));
+        var warning = logger.Entries.ShouldHaveSingleItem();
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.Message.ShouldContain("exactly one database");
+        warning.Message.ShouldContain(" of 200 ");
+        warning.Message.ShouldNotContain(_root);
+    }
+
+    [Fact]
+    public async Task Fewer_than_two_hundred_examined_keys_all_unowned_are_deleted()
+    {
+        // The table has a row (its blob is too young to be examined), and a small set of genuine orphans still cleans up.
+        var storage = Storage();
+        var row = await SeedAsync(storage);
+        var orphans = await WriteOrphansAsync(storage, 150);
+        var logger = new CapturingLogger();
+
+        var result = await RunAsync(storage, logger: logger);
+
+        result.Processed.ShouldBe(150);
+        orphans.ShouldAllBe(key => !BlobExists(key));
+        BlobExists(row.StorageKey).ShouldBeTrue();
+        logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_healthy_store_with_a_few_orphans_loses_only_the_orphans()
+    {
+        var storage = Storage();
+        var owned = await SeedManyAsync(storage, 210, TimeSpan.FromDays(2));
+        var orphans = await WriteOrphansAsync(storage, 5);
+        var logger = new CapturingLogger();
+
+        var result = await RunAsync(storage, logger: logger);
+
+        result.Processed.ShouldBe(5);
+        orphans.ShouldAllBe(key => !BlobExists(key));
+        owned.ShouldAllBe(file => BlobExists(file.StorageKey));
+        logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Orphan_deletions_are_capped_per_run_and_a_backlog_drains_over_later_runs()
+    {
+        var storage = Storage();
+        await SeedAsync(storage);
+        var orphans = await WriteOrphansAsync(storage, 7);
+
+        // Batch size 2 and two batches a run: at most four orphan deletions a run.
+        (await RunAsync(storage, batchSize: 2, maxBatchesPerRun: 2)).Processed.ShouldBe(4);
+        orphans.Count(BlobExists).ShouldBe(3);
+        (await RunAsync(storage, batchSize: 2, maxBatchesPerRun: 2)).Processed.ShouldBe(3);
+        orphans.Count(BlobExists).ShouldBe(0);
     }
 
     private LocalFileStorage Storage()
@@ -355,7 +447,8 @@ public sealed class FilesCleanupJobTests(IntegrationTestWebAppFactory factory) :
         TimeSpan? deleted = null,
         TimeSpan? quarantined = null,
         int batchSize = 1000,
-        int maxBatchesPerRun = 100)
+        int maxBatchesPerRun = 100,
+        ILogger<FilesCleanupJob>? logger = null)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         var files = new FilesOptions
@@ -369,7 +462,7 @@ public sealed class FilesCleanupJobTests(IntegrationTestWebAppFactory factory) :
             Options.Create(new JobsOptions { MaxBatchesPerRun = maxBatchesPerRun }),
             Options.Create(new RetentionOptions { BatchSize = batchSize }),
             Options.Create(files),
-            scope.ServiceProvider.GetRequiredService<ILogger<FilesCleanupJob>>());
+            logger ?? scope.ServiceProvider.GetRequiredService<ILogger<FilesCleanupJob>>());
 
         return await job.RunAsync(Ct);
     }
@@ -401,6 +494,38 @@ public sealed class FilesCleanupJobTests(IntegrationTestWebAppFactory factory) :
         context.Add(file);
         await context.SaveChangesAsync(Ct);
         return file;
+    }
+
+    /// <summary>Saves <paramref name="count"/> available files in one save, their blobs aged by <paramref name="age"/>.</summary>
+    private async Task<List<FileObject>> SeedManyAsync(IFileStorage storage, int count, TimeSpan age)
+    {
+        var now = Now;
+        var files = new List<FileObject>(count);
+        for (var index = 0; index < count; index++)
+        {
+            var file = FileObject.Create(_owner, FileStorageKeys.NewFinal(now), "photo.png", "image/png", "image/png", FileKind.Image, Bytes.Length, "00", now).Value;
+            file.MarkAvailable(Bytes.Length, "00", 4, 3, null).IsSuccess.ShouldBeTrue();
+            await WriteBlobAsync(storage, file.StorageKey, age);
+            files.Add(file);
+        }
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<FilesDbContext>();
+        context.AddRange(files);
+        await context.SaveChangesAsync(Ct);
+        return files;
+    }
+
+    /// <summary>Writes <paramref name="count"/> final blobs of this month, two days old, that no row names.</summary>
+    private async Task<List<string>> WriteOrphansAsync(IFileStorage storage, int count)
+    {
+        var keys = new List<string>(count);
+        for (var index = 0; index < count; index++)
+        {
+            keys.Add(await WriteBlobAsync(storage, FileStorageKeys.NewFinal(Now), TimeSpan.FromDays(2)));
+        }
+
+        return keys;
     }
 
     private async Task MarkDeletedAsync(Guid id, DateTimeOffset deletedAt)
@@ -441,6 +566,25 @@ public sealed class FilesCleanupJobTests(IntegrationTestWebAppFactory factory) :
     {
         await using var scope = Factory.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<FilesDbContext>().Set<FileObject>().IgnoreQueryFilters().CountAsync(Ct);
+    }
+
+    /// <summary>Records what the job logs at warning level or above.</summary>
+    private sealed class CapturingLogger : ILogger<FilesCleanupJob>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                Entries.Add((logLevel, formatter(state, exception)));
+            }
+        }
     }
 
     /// <summary>The real storage, except that deleting one of <paramref name="failing"/> throws, as a locked or unreachable blob does.</summary>

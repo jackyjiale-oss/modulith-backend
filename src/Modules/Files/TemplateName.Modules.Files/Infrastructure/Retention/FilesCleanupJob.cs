@@ -17,7 +17,8 @@ namespace TemplateName.Modules.Files.Infrastructure.Retention;
 /// <c>DeletedAt</c>) and quarantined files older than <c>Files:Retention:Quarantined</c> (after <c>UpdatedAt</c>, the quarantine, else
 /// <c>CreatedAt</c>) lose their blob and thumbnail and then their row; temporary blobs and partial writes older than
 /// <see cref="AbandonedUploadAge"/> go; and so does a final blob of the current or the two previous months that is older than that and that
-/// no row, deleted or not, names as its <c>StorageKey</c> or <c>ThumbnailStorageKey</c>. A retention of zero turns off only its own step.
+/// no row, deleted or not, names as its <c>StorageKey</c> or <c>ThumbnailStorageKey</c>, unless the sweep's brakes against a storage root
+/// paired with the wrong database hold it back (see <see cref="DeleteOrphansAsync"/>). A retention of zero turns off only its own step.
 /// The row steps read <c>Retention:BatchSize</c> rows a batch, at most <c>Jobs:MaxBatchesPerRun</c> batches a step, so a backlog drains
 /// over several runs; a row whose blob cannot be deleted stays for the next run. Named <c>FilesCleanup</c>, daily.
 /// </summary>
@@ -40,6 +41,12 @@ internal sealed partial class FilesCleanupJob(
 
     /// <summary>The most keys one ownership lookup sends as parameters (twice: as file and as thumbnail), well under SQL Server's 2,100.</summary>
     private const int MaxOwnershipLookup = 200;
+
+    /// <summary>
+    /// The keys the orphan sweep examines before it deletes any: from then on, more than half of them unowned means the storage root
+    /// belongs to another database (or a restore put them out of step), and the sweep stops for the run.
+    /// </summary>
+    private const int MassOrphanMinimum = 200;
 
     private const string Table = "[" + FilesDbContext.Schema + "].[FileObjects]";
 
@@ -211,14 +218,24 @@ internal sealed partial class FilesCleanupJob(
     /// <summary>
     /// Deletes the final blobs of the current and the two previous months (UTC) that are older than <paramref name="cutoff"/> and that no
     /// row owns. The window is read whole every run (the lookups are bounded, not the listing): a cap on the listing would let the same
-    /// owned blobs, listed first every time, keep the orphans after them from ever being reached.
+    /// owned blobs, listed first every time, keep the orphans after them from ever being reached. Three brakes guard against a storage root
+    /// paired with the wrong database, where every blob looks unowned: the step is skipped when the table has no rows at all; no blob is
+    /// deleted until <see cref="MassOrphanMinimum"/> keys have been examined (or the window ends first), and the step stops for the run as
+    /// soon as more than half of the keys examined so far are unowned, before the lookup that tips it is deleted; and at most
+    /// <c>Retention:BatchSize</c> x <c>Jobs:MaxBatchesPerRun</c> blobs go per run.
     /// </summary>
     private async Task<int> DeleteOrphansAsync(DateTimeOffset now, DateTimeOffset cutoff, CancellationToken cancellationToken)
     {
+        if (!await context.Set<FileObject>().IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            LogOrphanSweepSkippedEmptyTable(logger);
+            return 0;
+        }
+
         var lookupSize = Math.Min(retention.Value.BatchSize, MaxOwnershipLookup);
-        var deleted = 0;
+        var sweep = new OrphanSweep((long)retention.Value.BatchSize * jobs.Value.MaxBatchesPerRun);
         var month = new DateTime(now.UtcDateTime.Year, now.UtcDateTime.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        for (var offset = 0; offset < OrphanWindowMonths; offset++)
+        for (var offset = 0; offset < OrphanWindowMonths && !sweep.Stopped; offset++)
         {
             // The folder FileStorageKeys.NewFinal files a key of that month under (Gregorian, whatever the culture).
             var folder = month.AddMonths(-offset);
@@ -229,28 +246,79 @@ internal sealed partial class FilesCleanupJob(
                 batch.Add(key);
                 if (batch.Count == lookupSize)
                 {
-                    deleted += await DeleteUnownedAsync(batch, cancellationToken);
+                    await ExamineAsync(sweep, batch, prefix, cancellationToken);
                     batch.Clear();
+                    if (sweep.Stopped)
+                    {
+                        break;
+                    }
                 }
             }
 
-            deleted += await DeleteUnownedAsync(batch, cancellationToken);
+            if (!sweep.Stopped)
+            {
+                await ExamineAsync(sweep, batch, prefix, cancellationToken);
+            }
         }
 
-        return deleted;
+        // A window with fewer keys than the mass-orphan minimum: what was held back is a small genuine orphan set.
+        if (!sweep.Stopped)
+        {
+            await DeletePendingAsync(sweep, cancellationToken);
+        }
+
+        return sweep.Deleted;
     }
 
     /// <summary>
-    /// Deletes the keys of <paramref name="keys"/> that no row names, deleted rows included, as its file or its thumbnail. A key any row
-    /// names is kept whatever that row's state: the row steps decide when an owned blob goes, never this one.
+    /// Looks up one batch of listed keys, counts them, and holds their unowned keys back; once enough keys have been examined, deletes what
+    /// is held back unless the running share of unowned keys trips the mass-orphan brake, in which case nothing more is deleted this run.
     /// </summary>
-    private async Task<int> DeleteUnownedAsync(List<string> keys, CancellationToken cancellationToken)
+    private async Task ExamineAsync(OrphanSweep sweep, List<string> keys, string prefix, CancellationToken cancellationToken)
     {
         if (keys.Count == 0)
         {
-            return 0;
+            return;
         }
 
+        var unowned = await FindUnownedAsync(keys, cancellationToken);
+        sweep.Examined += keys.Count;
+        sweep.Unowned += unowned.Count;
+        sweep.Pending.AddRange(unowned);
+        if (sweep.Examined < MassOrphanMinimum)
+        {
+            return;
+        }
+
+        if (sweep.Unowned * 2 > sweep.Examined)
+        {
+            sweep.Stopped = true;
+            LogMassOrphanBrake(logger, sweep.Unowned, sweep.Examined, prefix);
+            return;
+        }
+
+        await DeletePendingAsync(sweep, cancellationToken);
+    }
+
+    /// <summary>Deletes the held-back unowned keys, up to the per-run cap; reaching the cap stops the step (a later run drains the rest).</summary>
+    private async Task DeletePendingAsync(OrphanSweep sweep, CancellationToken cancellationToken)
+    {
+        var room = (int)Math.Min(sweep.Pending.Count, sweep.Cap - sweep.Attempted);
+        sweep.Attempted += room;
+        sweep.Deleted += await DeleteBlobsAsync(sweep.Pending.GetRange(0, room), cancellationToken);
+        sweep.Pending.Clear();
+        if (sweep.Attempted >= sweep.Cap)
+        {
+            sweep.Stopped = true;
+        }
+    }
+
+    /// <summary>
+    /// The keys of <paramref name="keys"/> that no row names, deleted rows included, as its file or its thumbnail. A key any row names is
+    /// kept whatever that row's state: the row steps decide when an owned blob goes, never this one.
+    /// </summary>
+    private async Task<List<string>> FindUnownedAsync(List<string> keys, CancellationToken cancellationToken)
+    {
         var owners = await context.Set<FileObject>()
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -269,7 +337,7 @@ internal sealed partial class FilesCleanupJob(
             }
         }
 
-        return await DeleteBlobsAsync([.. keys.Where(key => !owned.Contains(key))], cancellationToken);
+        return [.. keys.Where(key => !owned.Contains(key))];
     }
 
     /// <summary>Deletes each blob of <paramref name="keys"/>; a failure is logged and the next blob is tried.</summary>
@@ -298,10 +366,41 @@ internal sealed partial class FilesCleanupJob(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete abandoned blob {StorageKey}; a later cleanup run tries again")]
     private static partial void LogBlobDeleteFailed(ILogger logger, Exception exception, string storageKey);
 
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The orphan-blob sweep was skipped: files.FileObjects has no rows, so every stored blob would look unowned; "
+            + "a storage root must belong to exactly one database")]
+    private static partial void LogOrphanSweepSkippedEmptyTable(ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The orphan-blob sweep stopped without deleting further: {Unowned} of {Examined} examined blobs (last under {Prefix}) are "
+            + "named by no row, which suggests the storage root belongs to another database or a restore put them out of step; "
+            + "a storage root must belong to exactly one database")]
+    private static partial void LogMassOrphanBrake(ILogger logger, long unowned, long examined, string prefix);
+
     private enum RowState
     {
         Deleted,
         Quarantined,
+    }
+
+    /// <summary>One run's orphan sweep: what it examined, what it holds back, what it deleted, and whether it stopped.</summary>
+    private sealed class OrphanSweep(long cap)
+    {
+        public long Cap { get; } = cap;
+
+        public long Examined { get; set; }
+
+        public long Unowned { get; set; }
+
+        public long Attempted { get; set; }
+
+        public int Deleted { get; set; }
+
+        public bool Stopped { get; set; }
+
+        public List<string> Pending { get; } = [];
     }
 
     /// <summary>A file the row steps may purge: its key and the blobs to delete first.</summary>
