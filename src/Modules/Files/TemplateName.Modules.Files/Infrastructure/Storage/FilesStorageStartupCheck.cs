@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TemplateName.Modules.Files.Application;
 
@@ -9,10 +10,15 @@ namespace TemplateName.Modules.Files.Infrastructure.Storage;
 /// must be set, absolute, outside the content root (the IIS deploy mirrors the publish folder over the site, so a store inside it would be
 /// erased) and writable, which a probe (create and delete a file) proves. In Development and Testing it refuses nothing, and when the root is
 /// unset it creates the folder under the system temp path that the root then falls back to, so readiness (<c>files-storage</c>) holds from
-/// the first start; a configured root is never created. A hosted service, so the <c>migrate</c> mode, which builds the host and never starts
+/// the first start; a configured root is never created, and a default root it cannot create is logged as a warning, not a failure. A hosted service, so the <c>migrate</c> mode, which builds the host and never starts
 /// it, is not subject to it (the rule of ADR 0042).
 /// </summary>
-internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, IHostEnvironment environment) : IHostedService
+/// <remarks><c>developmentRootPath</c> replaces the built-in default root in tests only; the container leaves it at its default.</remarks>
+internal sealed partial class FilesStorageStartupCheck(
+    IOptions<FilesOptions> options,
+    IHostEnvironment environment,
+    ILogger<FilesStorageStartupCheck> logger,
+    string? developmentRootPath = null) : IHostedService
 {
     internal const string TestingEnvironmentName = "Testing";
 
@@ -21,7 +27,7 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        EnsureDevelopmentRoot(options.Value, IsDevelopmentOrTesting(environment));
+        EnsureDevelopmentRoot(options.Value, IsDevelopmentOrTesting(environment), logger, developmentRootPath);
 
         var failure = Validate(options.Value, environment.ContentRootPath, IsDevelopmentOrTesting(environment));
         if (failure is not null)
@@ -41,9 +47,11 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
     /// <summary>
     /// Creates the built-in development root (<see cref="FilesOptions.DevelopmentRootPath"/>, or <paramref name="developmentRootPath"/> in a
     /// test) when, and only when, the environment is Development or Testing, <c>Files:Local:RootPath</c> is unset and the folder does not
-    /// exist. Returns the folder it created, else <see langword="null"/>. A configured root is the operator's and is never created.
+    /// exist. Returns the folder it created, else <see langword="null"/>. A configured root is the operator's and is never created. A folder
+    /// it cannot create (a locked-down or read-only temp path) is logged as a warning and never stops the host: uploads and the
+    /// <c>files-storage</c> readiness check then fail until it exists, as they did before this step existed.
     /// </summary>
-    internal static string? EnsureDevelopmentRoot(FilesOptions options, bool isDevelopmentOrTesting, string? developmentRootPath = null)
+    internal static string? EnsureDevelopmentRoot(FilesOptions options, bool isDevelopmentOrTesting, ILogger logger, string? developmentRootPath = null)
     {
         if (!isDevelopmentOrTesting || !string.IsNullOrWhiteSpace(options.Local.RootPath))
         {
@@ -56,8 +64,16 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
             return null;
         }
 
-        Directory.CreateDirectory(root);
-        return root;
+        try
+        {
+            Directory.CreateDirectory(root);
+            return root;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            LogDevelopmentRootNotCreated(logger, exception, root);
+            return null;
+        }
     }
 
     /// <summary>
@@ -133,4 +149,9 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
             || path.StartsWith(folder + Path.DirectorySeparatorChar, comparison)
             || path.StartsWith(folder + Path.AltDirectorySeparatorChar, comparison);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The default development storage root {RootPath} could not be created; uploads and /health/ready will fail until it exists")]
+    private static partial void LogDevelopmentRootNotCreated(ILogger logger, Exception exception, string rootPath);
 }

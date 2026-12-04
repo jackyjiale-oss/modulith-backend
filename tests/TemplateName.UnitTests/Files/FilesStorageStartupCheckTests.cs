@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Hosting;
 using TemplateName.Modules.Files.Application;
+using Microsoft.Extensions.Logging;
 using TemplateName.Modules.Files.Infrastructure.Storage;
+using TemplateName.UnitTests.Application;
 
 namespace TemplateName.UnitTests.Files;
 
@@ -19,6 +21,8 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
         Directory.CreateDirectory(_contentRoot);
         Directory.CreateDirectory(_root);
     }
+
+    private RecordingLogger<FilesStorageStartupCheck> Logger { get; } = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -134,11 +138,33 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
         var defaultRoot = Path.Combine(_parent, "default-root");
 
         var created = FilesStorageStartupCheck.EnsureDevelopmentRoot(
-            Configured(root), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), defaultRoot);
+            Configured(root), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), Logger, defaultRoot);
 
         created.ShouldBe(defaultRoot);
         Directory.Exists(defaultRoot).ShouldBeTrue();
         FilesStorageStartupCheck.Validate(Configured(root), _contentRoot, isDevelopmentOrTesting: true).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Testing")]
+    public async Task A_default_root_that_cannot_be_created_is_logged_and_does_not_stop_the_host(string environment)
+    {
+        // The default root's parent is a file, so the folder cannot be made, as with a locked-down or read-only temp path.
+        var blocker = Path.Combine(_parent, "a-file");
+        await File.WriteAllBytesAsync(blocker, [1], Ct);
+        var defaultRoot = Path.Combine(blocker, "default-root");
+        var check = new FilesStorageStartupCheck(
+            Microsoft.Extensions.Options.Options.Create(Configured(null)), Environment(environment), Logger, defaultRoot);
+
+        await Should.NotThrowAsync(() => check.StartAsync(Ct));
+
+        Directory.Exists(defaultRoot).ShouldBeFalse();
+        var warning = Logger.Entries.ShouldHaveSingleItem();
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.Message.ShouldContain("could not be created");
+        warning.Message.ShouldContain("/health/ready");
+        Logger.Exceptions.ShouldHaveSingleItem().ShouldBeAssignableTo<IOException>();
     }
 
     [Fact]
@@ -149,7 +175,7 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
         var kept = Path.Combine(defaultRoot, "kept.bin");
         File.WriteAllBytes(kept, [1]);
 
-        FilesStorageStartupCheck.EnsureDevelopmentRoot(Configured(null), isDevelopmentOrTesting: true, defaultRoot).ShouldBeNull();
+        FilesStorageStartupCheck.EnsureDevelopmentRoot(Configured(null), isDevelopmentOrTesting: true, Logger, defaultRoot).ShouldBeNull();
 
         File.Exists(kept).ShouldBeTrue();
     }
@@ -163,7 +189,7 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
         var configured = Path.Combine(_parent, "configured-but-missing");
 
         var created = FilesStorageStartupCheck.EnsureDevelopmentRoot(
-            Configured(configured), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), defaultRoot);
+            Configured(configured), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), Logger, defaultRoot);
 
         created.ShouldBeNull();
         Directory.Exists(configured).ShouldBeFalse();
@@ -180,7 +206,7 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
         var configured = root is null ? null : Path.Combine(_parent, root);
 
         var created = FilesStorageStartupCheck.EnsureDevelopmentRoot(
-            Configured(configured), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), defaultRoot);
+            Configured(configured), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), Logger, defaultRoot);
 
         created.ShouldBeNull();
         Directory.Exists(defaultRoot).ShouldBeFalse();
@@ -208,7 +234,7 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
     [InlineData("Staging", true)]
     public async Task Starting_throws_only_outside_Development_and_Testing_for_a_missing_root(string environment, bool throws)
     {
-        var check = new FilesStorageStartupCheck(Microsoft.Extensions.Options.Options.Create(Configured(null)), Environment(environment));
+        var check = new FilesStorageStartupCheck(Microsoft.Extensions.Options.Options.Create(Configured(null)), Environment(environment), Logger);
 
         if (throws)
         {
@@ -224,7 +250,7 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
     [Fact]
     public async Task Starting_with_a_good_root_succeeds_and_stopping_does_nothing()
     {
-        var check = new FilesStorageStartupCheck(Microsoft.Extensions.Options.Options.Create(Configured(_root)), Environment("Production", _contentRoot));
+        var check = new FilesStorageStartupCheck(Microsoft.Extensions.Options.Options.Create(Configured(_root)), Environment("Production", _contentRoot), Logger);
 
         await Should.NotThrowAsync(() => check.StartAsync(Ct));
         await Should.NotThrowAsync(() => check.StopAsync(Ct));
