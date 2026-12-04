@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 266
+Rows: 268
 
 ## Folders
 
@@ -208,6 +208,8 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/SigningKeyProvider.cs | tests/TemplateName.UnitTests/Auth/SigningKeyProviderTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Admin/Files/List/ListAllFilesQueryValidator.cs | tests/TemplateName.UnitTests/Files/Admin/ListAllFilesQueryValidatorTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/FileNames.cs | tests/TemplateName.UnitTests/Files/Upload/FileNamesTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Files/Delete/DeleteFileCommandHandler.cs | tests/TemplateName.UnitTests/Files/Delete/DeleteFileCommandHandlerTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Files/Delete/FileDeletedDomainEventHandler.cs | tests/TemplateName.UnitTests/Files/Delete/FileDeletedDomainEventHandlerTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Files/List/ListFilesQueryValidator.cs | tests/TemplateName.UnitTests/Files/List/ListFilesQueryValidatorTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/LimitedHashingStream.cs | tests/TemplateName.UnitTests/Files/Upload/LimitedHashingStreamTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/UploadFileCommandHandler.cs | tests/TemplateName.UnitTests/Files/Upload/UploadFileCommandHandlerTests.cs |

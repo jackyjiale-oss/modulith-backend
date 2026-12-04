@@ -13,6 +13,7 @@ None.
 | `GET /api/v1/files/{id:guid}` | the owner | `FileResponse`: id, file name, detected content type, kind, status, size, SHA-256, width and height (images), whether there is a thumbnail, created at; clients poll it for the status after an upload |
 | `GET /api/v1/files/{id:guid}/content` | the owner | the stored bytes; 409 `files.not_available` while `Scanning` or `Quarantined`; `?inline=true` (see below) |
 | `GET /api/v1/files/{id:guid}/thumbnail` | the owner | the image's thumbnail (`image/webp`), always `inline`; 404 `files.not_found` when the file has none, 409 `files.not_available` while `Scanning` or `Quarantined` |
+| `DELETE /api/v1/files/{id:guid}` | the owner, or a holder of `files.files.delete` | soft delete; 204 with no body; 404 `files.not_found` for anyone else, for a missing file and for one already deleted (see below) |
 | `GET /api/v1/admin/files` | `files.files.view` | every user's files, the same paging and sorts, with the filters `ownerUserId` and `status`; each item adds `ownerUserId` |
 
 The upload is streamed: the body is read with `MultipartReader`, never through `Request.Form` or `IFormFile`, and the file part goes straight to the handler. Text fields before the file part are skipped (each at most 8 KiB, otherwise 400); anything after the first file part is not read, so a second file part is ignored and only the first is stored. Reading on after the stored file to refuse a second one would mean refusing an upload that is already saved. A request that is not `multipart/form-data` with a boundary of at most 128 characters, that has no file part or a file part without a file name, or whose multipart body is cut off answers 400 `files.malformed_upload`; so does an empty file.
@@ -22,6 +23,8 @@ The endpoint raises its own request body limit to the largest `Files:Kinds:{Kind
 The endpoint is not idempotent: the idempotency middleware buffers and hashes the whole body, which would defeat streaming, so `Idempotency-Key` is ignored and a retry stores a second file, which its owner can delete.
 
 The owner routes need only a signed-in user. A file that belongs to someone else, that is deleted or that never existed answers the same 404 `files.not_found` on the metadata, the content and the thumbnail, never 403, so an id's existence is not disclosed. The owner is a condition of every query, not a check after loading, and every read filters `IsDeleted = 0` itself (Dapper, ADR 0006). The storage keys are never returned. `kind` and `status` are the names of `FileKind` (`Image`, `Document`, `Video`) and `FileStatus` (`Scanning`, `Available`, `Quarantined`). Each sort has an index ending in `(Column, Id)`, with and without a leading `OwnerUserId` (`FileObjectConfiguration`).
+
+A delete (`DeleteFileCommandHandler`) is allowed for the file's owner without any permission check, and for another caller only when `IPermissionChecker` says they hold `files.files.delete` (held by `SuperAdmin` only by default). The file is loaded through the repository, which respects the soft-delete filter, so a deleted file is never found again: a second `DELETE` is 404 and cannot raise a second event. A caller who is neither the owner nor a permission holder gets the same 404 `files.not_found` as for an id that never existed, never 403. The handler calls `FileObject.MarkDeleted()` (which raises `FileDeletedDomainEvent`), `IFileObjectRepository.Remove` (the soft-delete interceptor sets `IsDeleted`, `DeletedAt` and `DeletedBy`) and saves once; the row leaves the owner's quota and every read at once. The blobs are not touched: the cleanup job reclaims them after the retention period. The audit trail records a `SoftDeleted` change set for the file.
 
 A download (content or thumbnail) is sent with:
 
@@ -54,7 +57,22 @@ The codes are declared in `Domain/Files/FileErrors.cs`. Their messages are in `R
 
 ## Events
 
-None.
+<!-- Domain events (internal, dispatched through the module outbox) and integration events (published in *.Contracts), with their handlers. -->
+
+| Event | Kind | Raised when | Handlers |
+|---|---|---|---|
+| `FileUploadedDomainEvent(FileId)` | Domain | An upload is saved (`FileObject.Create`) | `FileUploadedDomainEventHandler`: scans, re-encodes and thumbnails the file (see [Background processing](#background-processing)) |
+| `FileDeletedDomainEvent(FileId, OwnerUserId)` | Domain | `FileObject.MarkDeleted`, from the delete endpoint; once per delete, because a deleted file is never loaded again | `FileDeletedDomainEventHandler`: publishes `FileDeletedIntegrationEvent` |
+| `FileDeletedIntegrationEvent(Id, OccurredAt, FileId, OwnerUserId)` | Integration (`TemplateName.Modules.Files.Contracts`) | The outbox runs the handler above; `Id` and `OccurredAt` are the outbox message's (ADR 0018), so a retry republishes the same id | Whichever module attached the file; none consumes it yet |
+
+A module that lets its users attach a file stores the file's id and asks `IFileDirectory` (in the same Contracts project) before it accepts it:
+
+```csharp
+Task<Result<FileDescriptor>> GetUsableAsync(Guid fileId, Guid requestingUserId, CancellationToken cancellationToken);
+// FileDescriptor(Guid Id, string FileName, string ContentType, long SizeBytes)
+```
+
+The answer is a descriptor only while the file exists, is not deleted, belongs to `requestingUserId` and is `Available`. Every other case, whether the file is missing, deleted, someone else's, still `Scanning` or `Quarantined`, is the same failure `files.not_found`, so the lookup is no oracle for another user's ids or for a file's processing state. `FileName` is the sanitised stored name, `ContentType` the detected type. `FileDirectory` (`Application/FileDirectory.cs`) reads with Dapper and filters `IsDeleted = 0` itself (ADR 0006). There is no reference counting: deleting a file does not ask who attached it, so a consumer that must not show a deleted file handles `FileDeletedIntegrationEvent` through its own inbox (ADR 0018) and clears its reference.
 
 ## Configuration
 

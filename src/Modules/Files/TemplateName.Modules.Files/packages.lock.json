@@ -440,6 +440,12 @@
           "TemplateName.SharedKernel": "[1.0.1, )"
         }
       },
+      "templatename.modules.files.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "TemplateName.SharedKernel": "[1.0.1, )"
+        }
+      },
       "templatename.sharedkernel": {
         "type": "Project"
       },

@@ -27,6 +27,9 @@ using TemplateName.Modules.Auth;
 using TemplateName.Modules.Auth.Contracts.IntegrationEvents;
 using TemplateName.Modules.Auth.Infrastructure.External;
 using TemplateName.Modules.Auth.Infrastructure.Persistence;
+//#if (files)
+using TemplateName.Modules.Files.Contracts;
+//#endif
 //#if (notifications)
 using TemplateName.Modules.Notifications.Application.Abstractions;
 using TemplateName.Modules.Notifications.Application.Catalog;
@@ -256,6 +259,9 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
             AddRecordingIntegrationEventHandler<NewDeviceSignedInIntegrationEvent>(services);
             AddRecordingIntegrationEventHandler<ExternalLoginLinkedIntegrationEvent>(services);
             AddRecordingIntegrationEventHandler<ExternalLoginUnlinkedIntegrationEvent>(services);
+            //#if (files)
+            AddRecordingIntegrationEventHandler<FileDeletedIntegrationEvent>(services);
+            //#endif
 
             // And one for the change sets every module's outbox publishes.
             AddRecordingIntegrationEventHandler<EntityChangesRecordedIntegrationEvent>(services);

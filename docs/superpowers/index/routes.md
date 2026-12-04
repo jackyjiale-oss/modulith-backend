@@ -2,7 +2,7 @@
 
 # Routes
 
-Rows: 76
+Rows: 77
 
 | module | method | route | handler | permission | file |
 | --- | --- | --- | --- | --- | --- |
@@ -58,6 +58,7 @@ Rows: 76
 | Auth | PUT | /api/v1/admin/auth/roles/{id:guid}/permissions | SetRolePermissionsCommand | AuthPermissions.RoleManage | src/Modules/Auth/TemplateName.Modules.Auth/Endpoints/AdminRoleEndpoints.cs |
 | Auth | PUT | /api/v1/admin/auth/users/{id:guid}/roles | AssignRolesCommand | AuthPermissions.UserAssignRoles | src/Modules/Auth/TemplateName.Modules.Auth/Endpoints/AdminUserEndpoints.cs |
 | Auth | PUT | /api/v1/auth/me | UpdateProfileCommand | authenticated | src/Modules/Auth/TemplateName.Modules.Auth/Endpoints/AuthEndpoints.cs |
+| Files | DELETE | /api/v1/files/{id:guid} | DeleteFileCommand | authenticated | src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileEndpoints.cs |
 | Files | GET | /api/v1/admin/files | ListAllFilesQuery | FilesPermissions.View | src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileEndpoints.cs |
 | Files | GET | /api/v1/files | ListFilesQuery | authenticated | src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileEndpoints.cs |
 | Files | GET | /api/v1/files/{id:guid} | GetFileQuery | authenticated | src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileEndpoints.cs |

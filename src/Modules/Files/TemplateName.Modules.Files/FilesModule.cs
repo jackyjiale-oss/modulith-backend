@@ -10,6 +10,7 @@ using TemplateName.Infrastructure.Common.Persistence;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Abstractions;
 using TemplateName.Modules.Files.Application.Processing;
+using TemplateName.Modules.Files.Contracts;
 using TemplateName.Modules.Files.Endpoints;
 using TemplateName.Modules.Files.Infrastructure.Persistence;
 using TemplateName.Modules.Files.Infrastructure.Processing;
@@ -24,7 +25,8 @@ public static class FilesModule
     /// <summary>
     /// Registers the module's context (schema <c>files</c>), outbox, handlers and validators, repository, error messages
     /// (<c>FilesErrorMessages</c>), permission source, unit of work, storage settings (<c>Files</c>, see <see cref="AddStorage"/>), and the
-    /// scanner and image processor that the upload's outbox handler uses.
+    /// scanner and image processor that the upload's outbox handler uses, and <c>IFileDirectory</c> (the Contracts lookup other modules
+    /// attach files through).
     /// Call it after <c>AddInfrastructureCommon</c> and before <c>AddApplicationDecorators</c>.
     /// </summary>
     public static IServiceCollection AddFilesModule(this IServiceCollection services, IConfiguration configuration)
@@ -40,6 +42,8 @@ public static class FilesModule
         AddStorage(services, configuration);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPermissionSource, FilesPermissionSource>());
 
+        // What other modules attach files through (the Contracts project); it reads with Dapper and never loads the aggregate.
+        services.AddScoped<IFileDirectory, FileDirectory>();
         services.AddScoped<IFileObjectRepository, FileObjectRepository>();
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<FilesDbContext>());
 

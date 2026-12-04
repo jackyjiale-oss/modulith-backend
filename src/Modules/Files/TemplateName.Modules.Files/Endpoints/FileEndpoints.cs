@@ -13,6 +13,7 @@ using TemplateName.Application.Common.Pagination;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Admin.Files.List;
 using TemplateName.Modules.Files.Application.Files.Content;
+using TemplateName.Modules.Files.Application.Files.Delete;
 using TemplateName.Modules.Files.Application.Files.Get;
 using TemplateName.Modules.Files.Application.Files.List;
 using TemplateName.Modules.Files.Application.Files.Upload;
@@ -42,6 +43,10 @@ internal static class FileEndpoints
     private const string ThumbnailDescription =
         "The image's thumbnail (image/webp), inline, with the same nosniff, ETag, caching and Range handling as the content. "
         + "404 files.not_found when the file has no thumbnail; 409 files.not_available while it is Scanning or Quarantined.";
+
+    private const string DeleteDescription =
+        "Deletes the file for its owner or for a caller holding files.files.delete; the blobs are removed after the retention period. "
+        + "404 files.not_found for anyone else, for a file that does not exist and for one that is already deleted.";
 
     private const string InlineDescription =
         "true to ask for Content-Disposition: inline; honoured only for an image, a video or a PDF document, otherwise the file is an attachment.";
@@ -103,6 +108,15 @@ internal static class FileEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status416RangeNotSatisfiable);
+
+        // The owner, or a holder of files.files.delete, deletes; the handler checks which, because the permission applies only to files the caller
+        // does not own. Everyone else, a missing file and an already deleted one get the same 404 files.not_found, never 403.
+        group.MapDelete("/{id:guid}", DeleteAsync)
+            .WithName("DeleteFile")
+            .WithDescription(DeleteDescription)
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         var admin = app.MapGroup("admin/files")
             .WithTags("Files")
@@ -262,6 +276,16 @@ internal static class FileEndpoints
         // A thumbnail is an image, so it is always inline; its tag differs from the content's, whose checksum it shares.
         var file = result.Value;
         return FileDownloads.Serve(context.Response, file, inline: true, file.ChecksumSha256 + ThumbnailEntityTagSuffix);
+    }
+
+    private static async Task<IResult> DeleteAsync(
+        Guid id,
+        ICommandHandler<DeleteFileCommand> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new DeleteFileCommand(id), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblem();
     }
 
     private static async Task<IResult> ListAllAsync(

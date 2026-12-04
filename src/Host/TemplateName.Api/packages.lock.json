@@ -698,6 +698,7 @@
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )",
           "TemplateName.Application.Common": "[1.0.1, )",
           "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.Modules.Files.Contracts": "[1.0.1, )",
           "TemplateName.SharedKernel": "[1.0.1, )",
           "TemplateName.Web.Common": "[1.0.1, )"
         }
