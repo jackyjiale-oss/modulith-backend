@@ -363,8 +363,8 @@ The Files module's storage and limits ([ADR 0044](../adr/0044-file-storage-modul
 | `Images:MaxPixels` | `50000000` | greater than zero | The most pixels (width times height) an image may have. |
 | `Images:ThumbnailLongEdge` | `320` | greater than zero | The longer side of a generated thumbnail, in pixels. |
 | `MaxBytesPerUser` | `1073741824` (1 GiB) | greater than zero | The most bytes one user may keep in files that are not deleted. |
-| `Retention:Deleted` | `30.00:00:00` (30 days) | not negative | How long a deleted file is kept before the cleanup job purges it; `00:00:00` turns that cleanup off. |
-| `Retention:Quarantined` | `30.00:00:00` (30 days) | not negative | The same for a quarantined file. |
+| `Retention:Deleted` | `30.00:00:00` (30 days) | not negative | How long a deleted file is kept after its `DeletedAt` before the job `FilesCleanup` (daily) deletes its blob, its thumbnail and then its row; `00:00:00` turns that cleanup off. |
+| `Retention:Quarantined` | `30.00:00:00` (30 days) | not negative | The same for a quarantined file, counted from its quarantine (`UpdatedAt`, else `CreatedAt`). Neither key turns off the rest of `FilesCleanup`: abandoned temporary blobs, partial writes and final blobs no row owns are swept whatever they say ([Files module: Retention](../modules/files.md#retention)); `Jobs:FilesCleanup:Enabled = false` stops the whole job. |
 
 <!--#endif-->
 ### Other keys
@@ -380,6 +380,10 @@ The Files module's storage and limits ([ADR 0044](../adr/0044-file-storage-modul
 | `GET /health/live` | none: 200 while the process serves requests | Liveness probe |
 | `GET /health/ready` | every check tagged `ready`: one EF Core `DbContext` check per schema (`platform` and each module's schema, such as `auth`), and with `Caching:Provider = redis` the check `redis` (a `PING`; a project generated with `--caching memory` has no such check) | Readiness probe, load balancer |
 
+<!--#if (files)-->
+The Files module adds the check `files-storage`: `Unhealthy` (503) while `Files:Local:RootPath` does not exist or the process cannot create and delete a probe file in it. The response names no path; the logged exception does.
+
+<!--#endif-->
 <!--#if (caching == "redis")-->
 The `redis` check fails as `Degraded`, not `Unhealthy`: with Redis down `/health/ready` answers **200** with the body `Degraded`, because the instance still serves from the database and a load balancer must not drain every instance for a cache outage. A database check that fails still answers 503 `Unhealthy`.
 

@@ -202,6 +202,8 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         builder.UseSetting("ConnectionStrings:Database", TestsDatabase.ConnectionString);
         builder.UseSetting($"ConnectionStrings:{PersistenceTestsConnectionStringName}", PersistenceTestsDatabase.ConnectionString);
         //#if (files)
+        // The root exists before the host starts, as a deployment's does: the files-storage readiness check requires it.
+        Directory.CreateDirectory(FilesRootPath);
         builder.UseSetting("Files:Local:RootPath", FilesRootPath);
         //#endif
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(

@@ -362,5 +362,7 @@ public sealed class FileUploadedDomainEventHandlerTests
             await Task.CompletedTask;
             yield break;
         }
+
+        public Task<int> PurgePartialsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
     }
 }

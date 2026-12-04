@@ -385,6 +385,8 @@ public sealed class UploadFileCommandHandlerTests
             await Task.CompletedTask;
             yield break;
         }
+
+        public Task<int> PurgePartialsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
     }
 
     /// <summary>

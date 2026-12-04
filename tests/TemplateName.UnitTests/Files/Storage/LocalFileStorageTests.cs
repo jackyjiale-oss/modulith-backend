@@ -374,6 +374,47 @@ public sealed class LocalFileStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task Purging_partials_deletes_only_the_older_files_in_the_partial_folder()
+    {
+        var cutoff = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        var partials = Path.Combine(_root, ".partial");
+        Directory.CreateDirectory(partials);
+        var oldPartial = Path.Combine(partials, Guid.NewGuid().ToString("N"));
+        var freshPartial = Path.Combine(partials, Guid.NewGuid().ToString("N"));
+        await File.WriteAllBytesAsync(oldPartial, [1], Ct);
+        await File.WriteAllBytesAsync(freshPartial, [1], Ct);
+        File.SetLastWriteTimeUtc(oldPartial, cutoff.UtcDateTime.AddSeconds(-1));
+        File.SetLastWriteTimeUtc(freshPartial, cutoff.UtcDateTime.AddHours(1));
+
+        // Old files everywhere else in the root are not the purge's business: a temporary blob, a final blob and a stray file.
+        var oldTemp = FileStorageKeys.NewTemporary();
+        var oldFinal = FileStorageKeys.NewFinal(cutoff.AddMonths(-1));
+        await _storage.WriteAsync(oldTemp, new MemoryStream([1]), Ct);
+        await _storage.WriteAsync(oldFinal, new MemoryStream([1]), Ct);
+        var stray = Path.Combine(_root, "stray.bin");
+        await File.WriteAllBytesAsync(stray, [1], Ct);
+        var others = new[] { Path.Combine(_root, oldTemp), Path.Combine(_root, oldFinal), stray };
+        foreach (var path in others)
+        {
+            File.SetLastWriteTimeUtc(path, cutoff.UtcDateTime.AddDays(-30));
+        }
+
+        var purged = await _storage.PurgePartialsAsync(cutoff, Ct);
+
+        purged.ShouldBe(1);
+        File.Exists(oldPartial).ShouldBeFalse();
+        File.Exists(freshPartial).ShouldBeTrue();
+        others.ShouldAllBe(path => File.Exists(path));
+    }
+
+    [Fact]
+    public async Task Purging_partials_without_a_partial_folder_does_nothing()
+    {
+        (await _storage.PurgePartialsAsync(DateTimeOffset.UtcNow.AddDays(1), Ct)).ShouldBe(0);
+        (await StorageAt(Path.Combine(_parent, "not", "there")).PurgePartialsAsync(DateTimeOffset.UtcNow.AddDays(1), Ct)).ShouldBe(0);
+    }
+
+    [Fact]
     public void An_unset_root_is_refused_outside_Development_and_Testing()
     {
         var options = Options.Create(new FilesOptions());

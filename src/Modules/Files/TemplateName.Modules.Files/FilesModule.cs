@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TemplateName.Application.Common.Identity;
 using TemplateName.Application.Common.Localization;
 using TemplateName.Application.Common.Messaging;
+using TemplateName.Infrastructure.Common.Jobs;
 using TemplateName.Infrastructure.Common.Outbox;
 using TemplateName.Infrastructure.Common.Persistence;
 using TemplateName.Modules.Files.Application;
@@ -14,6 +15,7 @@ using TemplateName.Modules.Files.Contracts;
 using TemplateName.Modules.Files.Endpoints;
 using TemplateName.Modules.Files.Infrastructure.Persistence;
 using TemplateName.Modules.Files.Infrastructure.Processing;
+using TemplateName.Modules.Files.Infrastructure.Retention;
 using TemplateName.Modules.Files.Infrastructure.Storage;
 using TemplateName.Modules.Files.Resources;
 
@@ -24,9 +26,10 @@ public static class FilesModule
 {
     /// <summary>
     /// Registers the module's context (schema <c>files</c>), outbox, handlers and validators, repository, error messages
-    /// (<c>FilesErrorMessages</c>), permission source, unit of work, storage settings (<c>Files</c>, see <see cref="AddStorage"/>), and the
-    /// scanner and image processor that the upload's outbox handler uses, and <c>IFileDirectory</c> (the Contracts lookup other modules
-    /// attach files through).
+    /// (<c>FilesErrorMessages</c>), permission source, unit of work, storage settings (<c>Files</c>, see <see cref="AddStorage"/>), the
+    /// scanner and image processor that the upload's outbox handler uses, <c>IFileDirectory</c> (the Contracts lookup other modules
+    /// attach files through), and the daily job <c>FilesCleanup</c> (<c>FilesCleanupJob</c>), which purges deleted and quarantined files
+    /// after <c>Files:Retention</c> and sweeps abandoned blobs.
     /// Call it after <c>AddInfrastructureCommon</c> and before <c>AddApplicationDecorators</c>.
     /// </summary>
     public static IServiceCollection AddFilesModule(this IServiceCollection services, IConfiguration configuration)
@@ -52,14 +55,17 @@ public static class FilesModule
         services.TryAddScoped<IFileScanner, PassThroughFileScanner>();
         services.AddSingleton<IImageProcessor, ImageProcessor>();
 
+        services.AddRecurringJob<FilesCleanupJob>();
+
         return services;
     }
 
     /// <summary>
     /// Registers <c>Files</c> (validated on start: a missing or non-positive limit, a script-capable extension or a negative retention is
-    /// refused) and <c>FilesStorageStartupCheck</c>, which refuses to start the host outside Development and Testing when
-    /// <c>Files:Local:RootPath</c> is missing, relative, inside the content root or not writable. <c>IFileStorage</c> (the local file system, the
-    /// only provider) is a singleton.
+    /// refused), <c>FilesStorageStartupCheck</c>, which refuses to start the host outside Development and Testing when
+    /// <c>Files:Local:RootPath</c> is missing, relative, inside the content root or not writable, and the readiness check
+    /// <c>files-storage</c> (<c>FilesStorageHealthCheck</c>, tagged <c>ready</c>), which fails while the root is missing or not writable.
+    /// <c>IFileStorage</c> (the local file system, the only provider) is a singleton.
     /// </summary>
     internal static void AddStorage(IServiceCollection services, IConfiguration configuration)
     {
@@ -68,6 +74,7 @@ public static class FilesModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddHostedService<FilesStorageStartupCheck>();
+        services.AddHealthChecks().AddCheck<FilesStorageHealthCheck>(FilesStorageHealthCheck.Name, tags: ["ready"]);
         services.AddSingleton<IFileStorage, LocalFileStorage>();
     }
 

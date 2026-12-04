@@ -31,4 +31,11 @@ internal interface IFileStorage
     /// before <paramref name="cutoff"/>. Anything stored that is not one of the two key shapes is not listed.
     /// </summary>
     IAsyncEnumerable<string> ListOlderThanAsync(string prefix, DateTimeOffset cutoff, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes what failed writes left in the provider's own staging area (a crash mid-write) when it was last written before
+    /// <paramref name="cutoff"/>, and returns how many it deleted. It never touches a blob under a key; one it cannot delete (still being
+    /// written) is skipped. A provider without a staging area returns zero.
+    /// </summary>
+    Task<int> PurgePartialsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }

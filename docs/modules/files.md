@@ -96,6 +96,20 @@ The thumbnail is written under a new key. The re-encoded image then replaces the
 
 The default scanner, `PassThroughFileScanner`, reports every file clean. A project plugs a real scanner in by replacing the `IFileScanner` registration after `AddFilesModule`.
 
+### Retention
+
+`FilesCleanupJob` (`Infrastructure/Retention/`) is the recurring job `FilesCleanup` (daily; `Jobs:FilesCleanup:Enabled` and `:Interval` as for every job). Each run takes these steps in order:
+
+1. **Deleted files.** A soft-deleted row whose `DeletedAt` is more than `Files:Retention:Deleted` ago loses its blob and its thumbnail, then the row itself is deleted. Zero skips the step.
+2. **Quarantined files.** The same for a quarantined row (not deleted) whose `UpdatedAt`, the moment it was quarantined, else its `CreatedAt`, is more than `Files:Retention:Quarantined` ago. Zero skips the step.
+3. **Abandoned uploads.** Blobs under `tmp/` last written more than a day ago go (an upload moves its blob out within seconds).
+4. **Partial writes.** Files in the root's `.partial` folder older than a day go (`IFileStorage.PurgePartialsAsync`); nothing else in the root is touched.
+5. **Orphan blobs.** A crash or a failed cleanup between an upload's move and its save leaves a final blob with no row. The job lists the blobs of the current month and the two before it (`yyyy/MM`, UTC) that are more than a day old, looks each batch of at most 200 keys up, and deletes only a blob that no row, deleted or not, names as its `StorageKey` or its `ThumbnailStorageKey`. An orphan in an older month is never reclaimed; remove it by hand if it matters.
+
+The row steps read `Retention:BatchSize` rows a batch in key order and run at most `Jobs:MaxBatchesPerRun` batches each, so a backlog drains over several runs. Blobs go before their row: a blob delete that fails (other than a blob already gone) is logged and keeps the row for the next run, and the step goes on with the next row. The orphan sweep reads the whole window every run, because a capped listing would keep reaching the same owned blobs first. A purged row leaves no audit trail of its own (the delete bypasses the change tracker); its soft delete was recorded when it happened.
+
+The readiness check `files-storage` (`Infrastructure/Storage/FilesStorageHealthCheck.cs`, tag `ready`) fails while the storage root does not exist or a probe file cannot be created and deleted in it. It never creates the root.
+
 ## Observability
 
 None.

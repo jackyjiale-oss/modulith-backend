@@ -120,6 +120,42 @@ internal sealed class LocalFileStorage : IFileStorage
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Deletes the files directly in <c>{root}/.partial</c> last written before <paramref name="cutoff"/>: the leftovers of writes that a
+    /// crash interrupted before their cleanup ran. Nothing outside that folder is touched, and a file it cannot delete is skipped.
+    /// </summary>
+    public Task<int> PurgePartialsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        var folder = Path.Combine(_root, PartialFolder);
+        var purged = 0;
+        if (!Directory.Exists(folder))
+        {
+            return Task.FromResult(purged);
+        }
+
+        var cutoffUtc = cutoff.UtcDateTime;
+        foreach (var path in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = false }))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (File.GetLastWriteTimeUtc(path) >= cutoffUtc)
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(path);
+                purged++;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Still open (a write that is somehow still going) or not ours to delete; the next run tries again.
+            }
+        }
+
+        return Task.FromResult(purged);
+    }
+
     public IAsyncEnumerable<string> ListOlderThanAsync(string prefix, DateTimeOffset cutoff, CancellationToken cancellationToken)
     {
         if (!FileStorageKeys.IsPrefix(prefix))

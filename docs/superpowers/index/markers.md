@@ -25,7 +25,7 @@ Rows: 66
 | docs/api-compatibility.md | <!--#if | notifications && includeSample && files |
 | docs/architecture/overview.md | %%#if, <!--#if | caching == "redis"; files; includeSample; includeSample && notifications; notifications |
 | docs/building-blocks/application-common.md | <!--#if | includeSample |
-| docs/building-blocks/infrastructure-common.md | <!--#if | caching == "redis"; includeSample; notifications |
+| docs/building-blocks/infrastructure-common.md | <!--#if | caching == "redis"; files; includeSample; notifications |
 | docs/building-blocks/platform-redis.md | <!--#if | notifications |
 | docs/building-blocks/web-common.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
 | docs/coding-conventions.md | <!--#if | notifications |

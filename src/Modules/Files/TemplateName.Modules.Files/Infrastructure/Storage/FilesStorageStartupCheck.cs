@@ -89,7 +89,7 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
     }
 
     /// <summary>Creates and deletes a file in <paramref name="root"/>, so a read-only share or a missing permission surfaces at start.</summary>
-    private static void Probe(string root)
+    internal static void Probe(string root)
     {
         var path = Path.Combine(root, ".write-probe-" + Guid.NewGuid().ToString("N"));
         File.WriteAllBytes(path, [0]);
