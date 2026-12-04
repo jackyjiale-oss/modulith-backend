@@ -36,6 +36,34 @@ public sealed class ResultExtensionsTests
     }
 
     [Fact]
+    public void PayloadTooLarge_maps_to_413()
+    {
+        var error = Error.PayloadTooLarge("x.too_big", "msg");
+
+        error.Type.ShouldBe(ErrorType.PayloadTooLarge);
+
+        var problem = Result.Failure(error).ToProblem().ShouldBeOfType<ProblemHttpResult>();
+
+        problem.StatusCode.ShouldBe(413);
+        problem.ProblemDetails.Detail.ShouldBe("msg");
+        problem.ProblemDetails.Extensions["code"].ShouldBe("x.too_big");
+    }
+
+    [Fact]
+    public void UnsupportedMediaType_maps_to_415()
+    {
+        var error = Error.UnsupportedMediaType("x.bad_type", "msg");
+
+        error.Type.ShouldBe(ErrorType.UnsupportedMediaType);
+
+        var problem = Result.Failure(error).ToProblem().ShouldBeOfType<ProblemHttpResult>();
+
+        problem.StatusCode.ShouldBe(415);
+        problem.ProblemDetails.Detail.ShouldBe("msg");
+        problem.ProblemDetails.Extensions["code"].ShouldBe("x.bad_type");
+    }
+
+    [Fact]
     public void Parameters_map_to_params_extension()
     {
         var id = Guid.NewGuid();

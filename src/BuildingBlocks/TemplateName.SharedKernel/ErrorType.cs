@@ -15,4 +15,10 @@ public enum ErrorType
 
     /// <summary>The caller's precondition (an <c>If-Match</c> version) no longer holds: the resource changed since they read it.</summary>
     PreconditionFailed,
+
+    /// <summary>The request body is larger than the limit the operation accepts.</summary>
+    PayloadTooLarge,
+
+    /// <summary>The request body is of a media type the operation does not accept.</summary>
+    UnsupportedMediaType,
 }
