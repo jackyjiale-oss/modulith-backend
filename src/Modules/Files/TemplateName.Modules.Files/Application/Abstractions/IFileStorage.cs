@@ -9,7 +9,8 @@ internal interface IFileStorage
 {
     /// <summary>
     /// Stores <paramref name="content"/> under <paramref name="key"/>, replacing a blob already there. The blob appears whole or not at
-    /// all: a failed or cancelled write leaves the previous blob (or none) and no stray file.
+    /// all: a failed or cancelled write leaves the previous blob (or none) and no stray file. A provider lets an exception thrown by
+    /// <paramref name="content"/> (such as <c>UploadTooLargeException</c>) propagate unwrapped, because the caller tells its failures apart by it.
     /// </summary>
     Task WriteAsync(string key, Stream content, CancellationToken cancellationToken);
 

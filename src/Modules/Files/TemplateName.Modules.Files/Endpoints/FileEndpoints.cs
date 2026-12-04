@@ -1,12 +1,20 @@
+using System.ComponentModel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using TemplateName.Application.Common.Identity;
 using TemplateName.Application.Common.Messaging;
+using TemplateName.Application.Common.Pagination;
 using TemplateName.Modules.Files.Application;
+using TemplateName.Modules.Files.Application.Admin.Files.List;
+using TemplateName.Modules.Files.Application.Files.Content;
+using TemplateName.Modules.Files.Application.Files.Get;
+using TemplateName.Modules.Files.Application.Files.List;
 using TemplateName.Modules.Files.Application.Files.Upload;
 using TemplateName.Modules.Files.Domain.Files;
 using TemplateName.SharedKernel;
@@ -15,7 +23,7 @@ using TemplateName.Web.Common.Security;
 
 namespace TemplateName.Modules.Files.Endpoints;
 
-/// <summary>Maps <c>files</c> under the host's <c>/api/v1</c> group.</summary>
+/// <summary>Maps <c>files</c> and <c>admin/files</c> under the host's <c>/api/v1</c> group.</summary>
 internal static class FileEndpoints
 {
     /// <summary>Room for the multipart boundaries, part headers and a few small fields on top of the largest file.</summary>
@@ -23,6 +31,20 @@ internal static class FileEndpoints
 
     private const string MultipartFormData = "multipart/form-data";
     private const string FilePartName = "file";
+    private const string OctetStream = "application/octet-stream";
+    private const string ThumbnailEntityTagSuffix = ":thumb";
+    private const string ContentDescription =
+        "The stored bytes with the detected Content-Type, X-Content-Type-Options: nosniff, the checksum as the ETag "
+        + "(If-None-Match answers 304) and Cache-Control: private, no-cache. A single byte range answers 206, a range past the end 416; "
+        + "a malformed range, a range in another unit or several ranges get the whole file. "
+        + "409 files.not_available while the file is Scanning or Quarantined.";
+
+    private const string ThumbnailDescription =
+        "The image's thumbnail (image/webp), inline, with the same nosniff, ETag, caching and Range handling as the content. "
+        + "404 files.not_found when the file has no thumbnail; 409 files.not_available while it is Scanning or Quarantined.";
+
+    private const string InlineDescription =
+        "true to ask for Content-Disposition: inline; honoured only for an image, a video or a PDF document, otherwise the file is an attachment.";
 
     internal static IEndpointRouteBuilder MapFileEndpoints(this IEndpointRouteBuilder app)
     {
@@ -45,6 +67,53 @@ internal static class FileEndpoints
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // The reads need only a signed-in caller and answer for the caller's own files: another user's file, a deleted one and one that never
+        // existed are the same files.not_found, never 403, so an id's existence is not disclosed.
+        group.MapGet("/", ListAsync)
+            .WithName("ListFiles")
+            .RequireAuthorization()
+            .Produces<CursorPage<FileListItemResponse>>()
+            .ProducesValidationProblem();
+
+        group.MapGet("/{id:guid}", GetByIdAsync)
+            .WithName("GetFile")
+            .RequireAuthorization()
+            .Produces<FileResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{id:guid}/content", GetContentAsync)
+            .WithName("GetFileContent")
+            .WithDescription(ContentDescription)
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status200OK, typeof(Stream), OctetStream)
+            .Produces(StatusCodes.Status206PartialContent, typeof(Stream), OctetStream)
+            .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status416RangeNotSatisfiable);
+
+        group.MapGet("/{id:guid}/thumbnail", GetThumbnailAsync)
+            .WithName("GetFileThumbnail")
+            .WithDescription(ThumbnailDescription)
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status200OK, typeof(Stream), "image/webp")
+            .Produces(StatusCodes.Status206PartialContent, typeof(Stream), "image/webp")
+            .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status416RangeNotSatisfiable);
+
+        var admin = app.MapGroup("admin/files")
+            .WithTags("Files")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        admin.MapGet("/", ListAllAsync)
+            .WithName("ListAllFiles")
+            .RequirePermission(FilesPermissions.View)
+            .Produces<CursorPage<AdminFileListItemResponse>>()
+            .ProducesValidationProblem();
 
         return app;
     }
@@ -112,6 +181,97 @@ internal static class FileEndpoints
             // A body without Content-Length (chunked) that ran past the ceiling; the handler has removed what it wrote.
             return Result.Failure(FileErrors.TooLarge).ToProblem();
         }
+    }
+
+    private static async Task<IResult> ListAsync(
+        [AsParameters] ListFilesRequest request,
+        ICurrentUser currentUser,
+        IQueryHandler<ListFilesQuery, CursorPage<FileListItemResponse>> handler,
+        CancellationToken cancellationToken)
+    {
+        // The authorization policy only lets a signed-in user with an id through; without one, fail closed. The body-less 401 becomes the
+        // localized http.401 problem in UseStatusCodePages.
+        if (currentUser.UserId is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await handler.HandleAsync(new ListFilesQuery(userId, request.ToPage()), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> GetByIdAsync(
+        Guid id,
+        ICurrentUser currentUser,
+        IQueryHandler<GetFileQuery, FileResponse> handler,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await handler.HandleAsync(new GetFileQuery(id, userId), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> GetContentAsync(
+        Guid id,
+        [FromQuery(Name = "inline"), Description(InlineDescription)] bool? inline,
+        HttpContext context,
+        ICurrentUser currentUser,
+        IQueryHandler<GetFileContentQuery, FileContent> handler,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await handler.HandleAsync(new GetFileContentQuery(id, userId, Thumbnail: false), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.ToProblem();
+        }
+
+        var file = result.Value;
+        var showInline = inline == true && FileDownloads.MayBeShownInline(file.Kind, file.ContentType);
+        return FileDownloads.Serve(context.Response, file, showInline, file.ChecksumSha256);
+    }
+
+    private static async Task<IResult> GetThumbnailAsync(
+        Guid id,
+        HttpContext context,
+        ICurrentUser currentUser,
+        IQueryHandler<GetFileContentQuery, FileContent> handler,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var result = await handler.HandleAsync(new GetFileContentQuery(id, userId, Thumbnail: true), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.ToProblem();
+        }
+
+        // A thumbnail is an image, so it is always inline; its tag differs from the content's, whose checksum it shares.
+        var file = result.Value;
+        return FileDownloads.Serve(context.Response, file, inline: true, file.ChecksumSha256 + ThumbnailEntityTagSuffix);
+    }
+
+    private static async Task<IResult> ListAllAsync(
+        [AsParameters] ListAllFilesRequest request,
+        IQueryHandler<ListAllFilesQuery, CursorPage<AdminFileListItemResponse>> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new ListAllFilesQuery(request.OwnerUserId, request.Status, request.ToPage()), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblem();
     }
 
     /// <summary>Documents the body the endpoint reads itself: <c>multipart/form-data</c> with one binary part named <c>file</c>.</summary>

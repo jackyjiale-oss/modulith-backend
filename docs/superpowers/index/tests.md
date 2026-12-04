@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 263
+Rows: 266
 
 ## Folders
 
@@ -206,7 +206,9 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/AccessTokenIssuer.cs | tests/TemplateName.UnitTests/Auth/AccessTokenIssuerTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/JwtValidation.cs | tests/TemplateName.UnitTests/Auth/JwtValidationTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/SigningKeyProvider.cs | tests/TemplateName.UnitTests/Auth/SigningKeyProviderTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Admin/Files/List/ListAllFilesQueryValidator.cs | tests/TemplateName.UnitTests/Files/Admin/ListAllFilesQueryValidatorTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/FileNames.cs | tests/TemplateName.UnitTests/Files/Upload/FileNamesTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Files/List/ListFilesQueryValidator.cs | tests/TemplateName.UnitTests/Files/List/ListFilesQueryValidatorTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/LimitedHashingStream.cs | tests/TemplateName.UnitTests/Files/Upload/LimitedHashingStreamTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/UploadFileCommandHandler.cs | tests/TemplateName.UnitTests/Files/Upload/UploadFileCommandHandlerTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/UploadFileCommandValidator.cs | tests/TemplateName.UnitTests/Files/Upload/UploadFileCommandValidatorTests.cs |
@@ -216,6 +218,7 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Files/TemplateName.Modules.Files/Application/Inspection/FileTypeSniffer.cs | tests/TemplateName.UnitTests/Files/Inspection/FileTypeSnifferTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Processing/FileUploadedDomainEventHandler.cs | tests/TemplateName.UnitTests/Files/Processing/FileUploadedDomainEventHandlerTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileObject.cs | tests/TemplateName.UnitTests/Files/Domain/FileObjectTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileDownloads.cs | tests/TemplateName.UnitTests/Files/Endpoints/FileDownloadsTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileEndpoints.cs | tests/TemplateName.UnitTests/Files/Endpoints/FileEndpointsTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Endpoints/MultipartUpload.cs | tests/TemplateName.UnitTests/Files/Endpoints/MultipartUploadTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Processing/ImageProcessor.cs | tests/TemplateName.UnitTests/Files/Processing/ImageProcessorTests.cs |

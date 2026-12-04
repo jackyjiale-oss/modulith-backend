@@ -171,7 +171,17 @@ namespace TemplateName.Modules.Files.Infrastructure.Persistence.Migrations
                     b.HasIndex("StorageKey")
                         .IsUnique();
 
+                    b.HasIndex("CreatedAt", "Id");
+
+                    b.HasIndex("OriginalFileName", "Id");
+
+                    b.HasIndex("SizeBytes", "Id");
+
                     b.HasIndex("OwnerUserId", "CreatedAt", "Id");
+
+                    b.HasIndex("OwnerUserId", "OriginalFileName", "Id");
+
+                    b.HasIndex("OwnerUserId", "SizeBytes", "Id");
 
                     b.ToTable("FileObjects", "files");
                 });

@@ -32,8 +32,15 @@ internal sealed class FileObjectConfiguration : IEntityTypeConfiguration<FileObj
 
         builder.HasIndex(file => file.StorageKey).IsUnique();
 
-        // The owner's list (keyset order: CreatedAt, Id), and the processing and cleanup scans by status.
+        // One index per sort of the file lists, ending in (Column, Id) like the keyset (FileSortFields, review P7): the owner's list (and the
+        // administrators' ownerUserId filter) leads with the owner, the administrators' unfiltered list does not. The status index serves the
+        // processing and cleanup scans.
         builder.HasIndex(file => new { file.OwnerUserId, file.CreatedAt, file.Id });
+        builder.HasIndex(file => new { file.OwnerUserId, file.SizeBytes, file.Id });
+        builder.HasIndex(file => new { file.OwnerUserId, file.OriginalFileName, file.Id });
+        builder.HasIndex(file => new { file.CreatedAt, file.Id });
+        builder.HasIndex(file => new { file.SizeBytes, file.Id });
+        builder.HasIndex(file => new { file.OriginalFileName, file.Id });
         builder.HasIndex(file => file.Status);
 
         builder.Ignore(file => file.DomainEvents);
