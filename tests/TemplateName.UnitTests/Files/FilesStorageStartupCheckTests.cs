@@ -125,6 +125,75 @@ public sealed class FilesStorageStartupCheckTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Development", null)]
+    [InlineData("Development", "")]
+    [InlineData("Testing", null)]
+    [InlineData("Testing", "   ")]
+    public void Development_and_Testing_create_the_default_root_when_none_is_configured(string environment, string? root)
+    {
+        var defaultRoot = Path.Combine(_parent, "default-root");
+
+        var created = FilesStorageStartupCheck.EnsureDevelopmentRoot(
+            Configured(root), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), defaultRoot);
+
+        created.ShouldBe(defaultRoot);
+        Directory.Exists(defaultRoot).ShouldBeTrue();
+        FilesStorageStartupCheck.Validate(Configured(root), _contentRoot, isDevelopmentOrTesting: true).ShouldBeNull();
+    }
+
+    [Fact]
+    public void An_existing_default_root_is_left_as_it_is()
+    {
+        var defaultRoot = Path.Combine(_parent, "default-root");
+        Directory.CreateDirectory(defaultRoot);
+        var kept = Path.Combine(defaultRoot, "kept.bin");
+        File.WriteAllBytes(kept, [1]);
+
+        FilesStorageStartupCheck.EnsureDevelopmentRoot(Configured(null), isDevelopmentOrTesting: true, defaultRoot).ShouldBeNull();
+
+        File.Exists(kept).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Testing")]
+    public void A_configured_root_that_is_missing_is_never_created_in_Development_or_Testing(string environment)
+    {
+        var defaultRoot = Path.Combine(_parent, "default-root");
+        var configured = Path.Combine(_parent, "configured-but-missing");
+
+        var created = FilesStorageStartupCheck.EnsureDevelopmentRoot(
+            Configured(configured), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), defaultRoot);
+
+        created.ShouldBeNull();
+        Directory.Exists(configured).ShouldBeFalse();
+        Directory.Exists(defaultRoot).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("Production", null)]
+    [InlineData("Staging", null)]
+    [InlineData("Production", "missing")]
+    public void Nothing_is_created_outside_Development_and_Testing_and_the_failure_is_unchanged(string environment, string? root)
+    {
+        var defaultRoot = Path.Combine(_parent, "default-root");
+        var configured = root is null ? null : Path.Combine(_parent, root);
+
+        var created = FilesStorageStartupCheck.EnsureDevelopmentRoot(
+            Configured(configured), FilesStorageStartupCheck.IsDevelopmentOrTesting(Environment(environment)), defaultRoot);
+
+        created.ShouldBeNull();
+        Directory.Exists(defaultRoot).ShouldBeFalse();
+        var message = FilesStorageStartupCheck.Validate(Configured(configured), _contentRoot, isDevelopmentOrTesting: false);
+        message.ShouldNotBeNull();
+        message.ShouldContain(configured is null ? "not configured" : "does not exist");
+        if (configured is not null)
+        {
+            Directory.Exists(configured).ShouldBeFalse();
+        }
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("uploads")]
     public void Development_and_Testing_never_fail(string? root)

@@ -202,7 +202,8 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         builder.UseSetting("ConnectionStrings:Database", TestsDatabase.ConnectionString);
         builder.UseSetting($"ConnectionStrings:{PersistenceTestsConnectionStringName}", PersistenceTestsDatabase.ConnectionString);
         //#if (files)
-        // The root exists before the host starts, as a deployment's does: the files-storage readiness check requires it.
+        // A configured root, which the host never creates (only the unset Development/Testing default is created on start), so the
+        // factory provisions it as a deployment would; the files-storage readiness check requires it to exist.
         Directory.CreateDirectory(FilesRootPath);
         builder.UseSetting("Files:Local:RootPath", FilesRootPath);
         //#endif

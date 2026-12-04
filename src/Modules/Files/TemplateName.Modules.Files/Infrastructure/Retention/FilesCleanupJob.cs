@@ -141,6 +141,8 @@ internal sealed partial class FilesCleanupJob(
     private Task<int> DeleteRowsAsync(RowState state, List<Guid> ids, DateTime cutoff, CancellationToken cancellationToken)
     {
         var rows = context.Set<FileObject>().IgnoreQueryFilters().Where(file => ids.Contains(file.Id));
+        // No restore or re-scan path exists, so a quarantined (or deleted) row cannot change state between the candidate read and this
+        // delete; the predicate is repeated anyway.
         rows = state == RowState.Deleted
             ? rows.Where(file => file.IsDeleted && file.DeletedAt < cutoff)
             : rows.Where(file => !file.IsDeleted && file.Status == FileStatus.Quarantined && (file.UpdatedAt ?? file.CreatedAt) < cutoff);

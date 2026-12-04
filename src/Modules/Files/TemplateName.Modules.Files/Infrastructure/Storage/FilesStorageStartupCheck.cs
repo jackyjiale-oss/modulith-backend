@@ -7,8 +7,9 @@ namespace TemplateName.Modules.Files.Infrastructure.Storage;
 /// <summary>
 /// Refuses to start the host when the local storage root is not usable (<c>Files:Local:RootPath</c>): outside Development and Testing it
 /// must be set, absolute, outside the content root (the IIS deploy mirrors the publish folder over the site, so a store inside it would be
-/// erased) and writable, which a probe (create and delete a file) proves. It does nothing in Development and Testing, where an unset root
-/// falls back to a folder under the system temp path. A hosted service, so the <c>migrate</c> mode, which builds the host and never starts
+/// erased) and writable, which a probe (create and delete a file) proves. In Development and Testing it refuses nothing, and when the root is
+/// unset it creates the folder under the system temp path that the root then falls back to, so readiness (<c>files-storage</c>) holds from
+/// the first start; a configured root is never created. A hosted service, so the <c>migrate</c> mode, which builds the host and never starts
 /// it, is not subject to it (the rule of ADR 0042).
 /// </summary>
 internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, IHostEnvironment environment) : IHostedService
@@ -20,6 +21,8 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        EnsureDevelopmentRoot(options.Value, IsDevelopmentOrTesting(environment));
+
         var failure = Validate(options.Value, environment.ContentRootPath, IsDevelopmentOrTesting(environment));
         if (failure is not null)
         {
@@ -34,6 +37,28 @@ internal sealed class FilesStorageStartupCheck(IOptions<FilesOptions> options, I
     /// <summary>Whether <paramref name="environment"/> may keep its files in a temp folder (Development and Testing only).</summary>
     internal static bool IsDevelopmentOrTesting(IHostEnvironment environment) =>
         environment.IsDevelopment() || environment.IsEnvironment(TestingEnvironmentName);
+
+    /// <summary>
+    /// Creates the built-in development root (<see cref="FilesOptions.DevelopmentRootPath"/>, or <paramref name="developmentRootPath"/> in a
+    /// test) when, and only when, the environment is Development or Testing, <c>Files:Local:RootPath</c> is unset and the folder does not
+    /// exist. Returns the folder it created, else <see langword="null"/>. A configured root is the operator's and is never created.
+    /// </summary>
+    internal static string? EnsureDevelopmentRoot(FilesOptions options, bool isDevelopmentOrTesting, string? developmentRootPath = null)
+    {
+        if (!isDevelopmentOrTesting || !string.IsNullOrWhiteSpace(options.Local.RootPath))
+        {
+            return null;
+        }
+
+        var root = developmentRootPath ?? FilesOptions.DevelopmentRootPath();
+        if (Directory.Exists(root))
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(root);
+        return root;
+    }
 
     /// <summary>
     /// The reason the storage root cannot be used, or <see langword="null"/> when it can (always, in Development and Testing).
