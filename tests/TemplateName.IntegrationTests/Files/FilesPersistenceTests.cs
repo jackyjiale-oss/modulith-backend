@@ -133,15 +133,47 @@ public sealed class FilesPersistenceTests(IntegrationTestWebAppFactory factory) 
         keys.ShouldNotContain("ThumbnailStorageKey");
     }
 
-    private FileObject NewFile(string storageKey)
+    [Fact]
+    public async Task Total_size_by_owner_sums_only_their_files_that_are_not_deleted()
+    {
+        var owner = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        Factory.CurrentUser.UserId = owner;
+        var gone = NewFile($"blobs/{Guid.NewGuid()}", owner, sizeBytes: 1_000);
+        await SaveAsync(
+            repository =>
+            {
+                repository.Add(NewFile($"blobs/{Guid.NewGuid()}", owner, sizeBytes: 300));
+                repository.Add(NewFile($"blobs/{Guid.NewGuid()}", owner, sizeBytes: 45));
+                repository.Add(NewFile($"blobs/{Guid.NewGuid()}", other, sizeBytes: 7_000));
+                repository.Add(gone);
+            });
+        await SaveAsync(
+            async repository =>
+            {
+                var loaded = await repository.GetByIdAsync(gone.Id, Ct);
+                repository.Remove(loaded!);
+            });
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFileObjectRepository>();
+
+        (await repository.GetTotalSizeByOwnerAsync(owner, Ct)).ShouldBe(345);
+        (await repository.GetTotalSizeByOwnerAsync(other, Ct)).ShouldBe(7_000);
+        (await repository.GetTotalSizeByOwnerAsync(Guid.NewGuid(), Ct)).ShouldBe(0);
+    }
+
+    private FileObject NewFile(string storageKey) => NewFile(storageKey, Owner, sizeBytes: 10);
+
+    private FileObject NewFile(string storageKey, Guid owner, long sizeBytes)
         => FileObject.Create(
-            Owner,
+            owner,
             storageKey,
             "photo.png",
             "image/png",
             "image/png",
             FileKind.Image,
-            sizeBytes: 10,
+            sizeBytes,
             checksumSha256: "00",
             Factory.Time.GetUtcNow()).Value;
 

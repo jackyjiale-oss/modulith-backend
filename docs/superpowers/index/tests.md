@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 255
+Rows: 259
 
 ## Folders
 
@@ -206,6 +206,10 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/AccessTokenIssuer.cs | tests/TemplateName.UnitTests/Auth/AccessTokenIssuerTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/JwtValidation.cs | tests/TemplateName.UnitTests/Auth/JwtValidationTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/SigningKeyProvider.cs | tests/TemplateName.UnitTests/Auth/SigningKeyProviderTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/FileNames.cs | tests/TemplateName.UnitTests/Files/Upload/FileNamesTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/LimitedHashingStream.cs | tests/TemplateName.UnitTests/Files/Upload/LimitedHashingStreamTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/UploadFileCommandHandler.cs | tests/TemplateName.UnitTests/Files/Upload/UploadFileCommandHandlerTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Application/Files/Upload/UploadFileCommandValidator.cs | tests/TemplateName.UnitTests/Files/Upload/UploadFileCommandValidatorTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/FilesOptions.cs | tests/TemplateName.UnitTests/Files/FilesOptionsTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/FilesPermissionSource.cs | tests/TemplateName.UnitTests/Files/FilesPermissionSourceTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Inspection/FileTypePolicy.cs | tests/TemplateName.UnitTests/Files/Inspection/FileTypePolicyTests.cs |
