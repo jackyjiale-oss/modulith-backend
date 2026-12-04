@@ -1,10 +1,10 @@
 # Media uploads: the Files module
 
-Status: approved 2026-12-04. Implementation plan: `docs/superpowers/plans/2026-12-04-media-uploads.md`.
+Status: implemented (approved 2026-12-04; built on the branch `feat/files-module`, corrected below where the implementation settled a detail differently). Implementation plan: `docs/superpowers/plans/2026-12-04-media-uploads.md`.
 
 ## Purpose
 
-Let a generated project accept PDFs, generic documents, images and video, store them safely, and give them back. It ships as an optional module behind a generation switch, in the same way as Notifications. This is a deferred feature of `docs/blueprint-review.md` ("file storage", the post-v1 backlog) and goes beyond the 2026-12-01 scope cutoff by the owner's decision; that cutoff text is updated when this ships.
+Let a generated project accept PDFs, generic documents, images and video, store them safely, and give them back. It ships as an optional module behind a generation switch, in the same way as Notifications. This is a deferred feature of `docs/blueprint-review.md` ("file storage", the post-v1 backlog) and goes beyond the 2026-12-01 scope cutoff by the owner's decision; the cutoff text in `docs/blueprint-review.md` records it.
 
 Success looks like this: a signed-in user uploads a file of an allowed kind through one streamed request; the backend decides what the file really is, ignoring the client's name and content type; images are cleaned and get a thumbnail; the owner (and only the owner, or an administrator) reads it back, with Range support for video; and other modules can attach a file by id without touching the Files tables.
 
@@ -32,7 +32,7 @@ Success looks like this: a signed-in user uploads a file of an allowed kind thro
 
 | Route | Who | Behaviour |
 |---|---|---|
-| `POST /api/v1/files` | signed in, rate limit `FilesUpload`, quota | multipart, one file part; 201 with id and `Scanning` status |
+| `POST /api/v1/files` | signed in, rate limit `FilesUpload`, quota | multipart, one file part (the first part with a file name); a second file part is ignored and only the first is stored; no file part, a file part without a name, a body that is not multipart and a text field over 8 KiB before the file answer 400 `files.malformed_upload`; 201 with id and `Scanning` status |
 | `GET /api/v1/files` | owner | own files, cursor pagination (ADR 0010) |
 | `GET /api/v1/files/{id}` | owner | metadata and status; another user's file answers 404 |
 | `GET /api/v1/files/{id}/content` | owner | streams with Range (206); 409 `files.not_available` unless `Available` |
@@ -48,8 +48,8 @@ Download headers: `Content-Type` is the detected type; `X-Content-Type-Options: 
 
 1. Authorise, rate-limit, and refuse early when `Content-Length` exceeds the largest per-kind limit.
 2. Read the stream with `MultipartReader`; never `IFormFile` or `Request.Form`. Write to a temporary key under `tmp/` while computing SHA-256 and counting bytes; the cap counts the bytes received and never trusts `Content-Length`.
-3. Sniff the first bytes before writing the rest. The extension, the sniffed type and the allowlist must agree, otherwise `files.content_mismatch` or `files.type_not_allowed`. The default allowlist: jpg, png, webp, gif; pdf, docx, xlsx, csv, txt; mp4, webm. SVG and HTML are never allowed. Office files are zip containers, so the sniff proves only "zip" there; they are accepted by extension plus the zip signature, and the module page says the check is shallow.
-4. Finish the blob under its final key, then insert the row as `Scanning` with its outbox event in one save. If the save fails, delete the blob; a crash between the two leaves a temporary blob that the cleanup job removes.
+3. Sniff the first bytes before writing the rest (`FileTypeSniffer` and `FileTypePolicy`, pure Application logic; the options class `FilesOptions` lives in the Application layer too). The extension, the sniffed type and the allowlist must agree; the policy has a fixed table of the extensions it can check, so an extension must be in that table **and** listed under `Files:Kinds`, otherwise `files.content_mismatch` or `files.type_not_allowed`. The default allowlist: jpg, png, webp, gif; pdf, docx, xlsx, csv, txt; mp4, webm. SVG and HTML are never allowed. Office files are zip containers, so the sniff proves only "zip" there; they are accepted by extension plus the zip signature, and the module page says the check is shallow.
+4. Finish the blob under its final key, then insert the row as `Scanning` with its outbox event in one save. If the save fails, delete the blob. A crash between the move and the save leaves a **final** blob with no row; the cleanup job's orphan sweep reclaims it (final-key blobs more than a day old in the current and the previous two months that no row names as its `StorageKey` or `ThumbnailStorageKey`). Saving first and moving second was rejected: the outbox handler could run before the blob exists.
 5. The outbox handler (at least once, so it first checks `Status == Scanning`) runs `IFileScanner`, then for an image checks the dimensions from the header against `Files:Images:MaxPixels` before decoding, re-encodes it (dropping EXIF and any trailing payload) and writes the thumbnail, then stores the final size and checksum and sets `Available` or `Quarantined`. Clients poll the metadata endpoint for the status.
 
 The upload endpoint is **not** marked idempotent: `IdempotencyMiddleware` calls `EnableBuffering` and hashes the whole body, which would defeat streaming. A retry creates a new object that the owner can delete.
@@ -59,7 +59,7 @@ The upload endpoint is **not** marked idempotent: `IdempotencyMiddleware` calls 
 - The global `Kestrel:Limits:MaxRequestBodySize` (10 MiB) stays. Only the upload endpoint raises its own limit to the largest configured per-kind cap.
 - `Files:Local:RootPath` must be an absolute path **outside the site and the content root**. The IIS script mirrors the publish folder over the site with `robocopy /MIR` and excludes only `appsettings.Production.json`, `app_offline.htm` and `logs`, so a store inside the site would be erased on every deploy. The Docker image is chiseled and non-root, so it needs a mounted volume its user can write to: add one to `docker-compose.yml` and document it.
 - Outside Development and Testing the host refuses to start when the switch is on and the root is missing, relative, inside the content root or not writable (the rule of ADR 0042). The module's `ready` health check probes it.
-- **To verify in the plan, not assumed here:** IIS `requestLimits` (`maxAllowedContentLength`, about 30 MB by default from memory) for the ASP.NET Core Module, since `src/Host` ships no `web.config` and publish generates one; and reverse-proxy body limits (for example nginx). Either gets a shipped setting or a documented one.
+- **Settled in the plan:** IIS `requestLimits` (`maxAllowedContentLength`, 30,000,000 bytes by default) are shipped in `src/Host/TemplateName.Api/web.config`, scoped to `api/v1/files` and sized 500 MiB plus 1 MiB; publish merges the handler into it. Reverse-proxy body limits (for example nginx) are documented only (ADR 0044, `docs/deployment/`).
 - A new rate-limit policy `FilesUpload` is added in Web.Common beside the existing policies.
 
 ## Configuration keys
@@ -74,11 +74,11 @@ The upload endpoint is **not** marked idempotent: `IdempotencyMiddleware` calls 
 
 ## Retention
 
-`FilesCleanupJob` (a recurring job, ADR 0026) deletes `Deleted` and `Quarantined` rows after their retention, blobs first, in bounded batches (ADR 0028), and removes temporary blobs older than one day.
+`FilesCleanupJob` (a recurring job, ADR 0026) deletes `Deleted` and `Quarantined` rows after their retention, blobs first, in bounded batches (ADR 0028), and removes temporary blobs and partial writes older than one day and orphan final blobs (see "Upload flow", step 4).
 
 ## Dependencies and open risks
 
-- **Image library: not yet chosen.** It must pass the licence allow-list in `build/licenses/` and `CLAUDE.md` requires reading its terms for usage fees. ImageSharp's split licence is recalled from memory and unchecked; SkiaSharp (MIT) and Magick.NET (Apache-2.0) are the candidates. The plan's first task verifies the licence and that the native assets run in the chiseled non-root image, and adds the package to `Directory.Packages.props`.
+- **Image library: SkiaSharp 4.159.0 (MIT)**, with `SkiaSharp.NativeAssets.Linux.NoDependencies` for the image; ImageSharp's split licence was confirmed to carry a fee for larger companies (ADR 0044). The Linux natives were proven in the chiseled non-root API image on 2026-12-04: a JPEG upload became `Available` and its thumbnail was served as `image/webp`.
 - No ClamAV container ships; a real scanner is a project's own `IFileScanner`.
 - Outbox dispatch latency decides how long a file stays `Scanning`; measure it in the plan and document it.
 - Browser `<video>` playback with bearer auth is not solved here (decision 4).
@@ -89,7 +89,7 @@ Unit: the sniffer as a table (polyglot, extension mismatch, SVG, truncated, empt
 
 ## Template plumbing and docs
 
-The `files` symbol in `template.json`; the `--files` option and matrix and pair legs in `template-smoke.sh`; `//#if (files)` markers on shared lines; dead-reference patterns; an ADR 0035 amendment; a new ADR 0044 for the storage decisions; `docs/modules/files.md`; the module map, data ownership table and decisions table in `docs/architecture/overview.md`; the deployment pages (IIS root outside the site, Docker volume, proxy limits) and the production checklist; `docs/blueprint-review.md` (the backlog line and the scope cutoff); `bash build/scripts/project-index.sh` regenerated. Ships as `feat(files)`: additive for the API, a new template parameter with a default. ADR 0043 protects existing parameters and their values; that adding one is compatible is an inference from its summary and is confirmed against the ADR's full text in the plan's first task.
+The `files` symbol in `template.json`; the `--files` option and matrix and pair legs in `template-smoke.sh`; `//#if (files)` markers on shared lines; dead-reference patterns; an ADR 0035 amendment; a new ADR 0044 for the storage decisions; `docs/modules/files.md`; the module map, data ownership table and decisions table in `docs/architecture/overview.md`; the deployment pages (IIS root outside the site, Docker volume, proxy limits) and the production checklist; `docs/blueprint-review.md` (the backlog line and the scope cutoff); `bash build/scripts/project-index.sh` regenerated. Ships as `feat(files)`: additive for the API, a new template parameter with a default. ADR 0043 protects existing parameters and their values and lists "adding a parameter" as not breaking, so the `files` parameter (default `true`) is a minor release (`feat`), not a `!`; confirmed against the ADR's full text (ADR 0044). The release notes say that a regeneration with the same arguments now includes Files and name `--files false`.
 
 ## Out of scope
 
