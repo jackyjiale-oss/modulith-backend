@@ -45,7 +45,8 @@ public static class FilesModule
     /// <summary>
     /// Registers <c>Files</c> (validated on start: a missing or non-positive limit, a script-capable extension or a negative retention is
     /// refused) and <c>FilesStorageStartupCheck</c>, which refuses to start the host outside Development and Testing when
-    /// <c>Files:Local:RootPath</c> is missing, relative, inside the content root or not writable.
+    /// <c>Files:Local:RootPath</c> is missing, relative, inside the content root or not writable. <c>IFileStorage</c> (the local file system, the
+    /// only provider) is a singleton.
     /// </summary>
     internal static void AddStorage(IServiceCollection services, IConfiguration configuration)
     {
@@ -54,6 +55,7 @@ public static class FilesModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddHostedService<FilesStorageStartupCheck>();
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
     }
 
     /// <summary>Maps the module's endpoints; <paramref name="app"/> is the host's <c>/api/v1</c> group. Nothing is mapped yet.</summary>

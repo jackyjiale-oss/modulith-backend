@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 254
+Rows: 255
 
 ## Folders
 
@@ -212,6 +212,7 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Files/TemplateName.Modules.Files/Application/Inspection/FileTypeSniffer.cs | tests/TemplateName.UnitTests/Files/Inspection/FileTypeSnifferTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileObject.cs | tests/TemplateName.UnitTests/Files/Domain/FileObjectTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Storage/FilesStorageStartupCheck.cs | tests/TemplateName.UnitTests/Files/FilesStorageStartupCheckTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Storage/LocalFileStorage.cs | tests/TemplateName.UnitTests/Files/Storage/LocalFileStorageTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Abstractions/ChannelSendResult.cs | tests/TemplateName.UnitTests/Notifications/ChannelSendResultTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Admin/DestinationMask.cs | tests/TemplateName.UnitTests/Notifications/DestinationMaskTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Catalog/AuthNotificationTypes.cs | tests/TemplateName.UnitTests/Notifications/AuthNotificationTypesTests.cs |
