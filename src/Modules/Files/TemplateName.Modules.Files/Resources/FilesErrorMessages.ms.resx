@@ -42,4 +42,25 @@
   <data name="files.not_found" xml:space="preserve">
     <value>Fail '{id}' tidak dijumpai.</value>
   </data>
+  <data name="files.too_large" xml:space="preserve">
+    <value>Fail ini melebihi saiz yang dibenarkan untuk jenisnya.</value>
+  </data>
+  <data name="files.type_not_allowed" xml:space="preserve">
+    <value>Jenis fail ini tidak dibenarkan.</value>
+  </data>
+  <data name="files.content_mismatch" xml:space="preserve">
+    <value>Kandungan fail tidak sepadan dengan sambungan nama failnya.</value>
+  </data>
+  <data name="files.malformed_upload" xml:space="preserve">
+    <value>Muat naik mesti mengandungi tepat satu fail yang tidak kosong.</value>
+  </data>
+  <data name="files.quota_exceeded" xml:space="preserve">
+    <value>Menyimpan fail ini akan melebihi kuota storan anda.</value>
+  </data>
+  <data name="files.not_available" xml:space="preserve">
+    <value>Fail ini tidak tersedia.</value>
+  </data>
+  <data name="files.not_scanning" xml:space="preserve">
+    <value>Fail ini tidak lagi sedang diproses.</value>
+  </data>
 </root>

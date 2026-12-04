@@ -42,4 +42,25 @@
   <data name="files.not_found" xml:space="preserve">
     <value>File '{id}' was not found.</value>
   </data>
+  <data name="files.too_large" xml:space="preserve">
+    <value>The file is larger than the size allowed for its type.</value>
+  </data>
+  <data name="files.type_not_allowed" xml:space="preserve">
+    <value>This type of file is not allowed.</value>
+  </data>
+  <data name="files.content_mismatch" xml:space="preserve">
+    <value>The content of the file does not match its file name extension.</value>
+  </data>
+  <data name="files.malformed_upload" xml:space="preserve">
+    <value>The upload must contain exactly one non-empty file.</value>
+  </data>
+  <data name="files.quota_exceeded" xml:space="preserve">
+    <value>Storing this file would exceed your storage quota.</value>
+  </data>
+  <data name="files.not_available" xml:space="preserve">
+    <value>The file is not available.</value>
+  </data>
+  <data name="files.not_scanning" xml:space="preserve">
+    <value>The file is no longer being processed.</value>
+  </data>
 </root>

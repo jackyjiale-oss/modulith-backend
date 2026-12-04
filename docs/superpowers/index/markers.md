@@ -42,7 +42,7 @@ Rows: 63
 | src/Host/TemplateName.Api/appsettings.json | //#if | caching == "redis"; notifications |
 | tests/TemplateName.ArchitectureTests/ApiVersionRegisterTests.cs | //#if | notifications && includeSample && files |
 | tests/TemplateName.ArchitectureTests/Assemblies.cs | //#if | caching == "redis"; files; includeSample; notifications |
-| tests/TemplateName.ArchitectureTests/AuditingTests.cs | //#if | includeSample |
+| tests/TemplateName.ArchitectureTests/AuditingTests.cs | //#if | files; includeSample |
 | tests/TemplateName.ArchitectureTests/DocumentationTests.cs | //#if | caching == "redis"; includeSample |
 | tests/TemplateName.ArchitectureTests/LayeringTests.cs | //#if | caching == "redis" |
 | tests/TemplateName.ArchitectureTests/OpenApiCompatibilityTests.cs | //#if | notifications && includeSample && files |

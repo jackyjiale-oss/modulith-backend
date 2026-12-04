@@ -2,7 +2,7 @@
 
 # Error codes
 
-Rows: 77
+Rows: 84
 
 ## Declared codes
 
@@ -55,6 +55,14 @@ Rows: 77
 | auth.trusted_device_not_found | Auth | 404 | auth.trusted_device_not_found | src/Modules/Auth/TemplateName.Modules.Auth/Domain/TrustedDevices/TrustedDeviceErrors.cs |
 | auth.user_not_found | Auth | 404 | auth.user_not_found | src/Modules/Auth/TemplateName.Modules.Auth/Domain/Users/UserErrors.cs |
 | concurrency.precondition_failed | Application.Common | 412 | concurrency.precondition_failed | src/BuildingBlocks/TemplateName.Application.Common/Concurrency/ConcurrencyErrors.cs |
+| files.content_mismatch | Files | 415 | files.content_mismatch | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.malformed_upload | Files | 400 | files.malformed_upload | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.not_available | Files | 409 | files.not_available | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.not_found | Files | 404 | files.not_found | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.not_scanning | Files | 409 | files.not_scanning | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.quota_exceeded | Files | 409 | files.quota_exceeded | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.too_large | Files | 413 | files.too_large | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
+| files.type_not_allowed | Files | 415 | files.type_not_allowed | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileErrors.cs |
 | leave.invalid_date_range | Sample | 400 | leave.invalid_date_range | src/Modules/Sample/TemplateName.Modules.Sample/Domain/LeaveRequests/LeaveRequestErrors.cs |
 | leave.not_found | Sample | 404 | leave.not_found | src/Modules/Sample/TemplateName.Modules.Sample/Domain/LeaveRequests/LeaveRequestErrors.cs |
 | leave.not_pending | Sample | 409 | leave.not_pending | src/Modules/Sample/TemplateName.Modules.Sample/Domain/LeaveRequests/LeaveRequestErrors.cs |
@@ -79,7 +87,6 @@ Neutral resource keys that no `*Errors.cs` file declares: codes set as string co
 | key | http | resx file |
 | --- | --- | --- |
 | concurrency.conflict | - | src/BuildingBlocks/TemplateName.Infrastructure.Common/Resources/InfrastructureErrorMessages.resx |
-| files.not_found | - | src/Modules/Files/TemplateName.Modules.Files/Resources/FilesErrorMessages.resx |
 | http.400 | 400 | src/BuildingBlocks/TemplateName.Web.Common/Resources/CommonErrorMessages.resx |
 | http.401 | 401 | src/BuildingBlocks/TemplateName.Web.Common/Resources/CommonErrorMessages.resx |
 | http.403 | 403 | src/BuildingBlocks/TemplateName.Web.Common/Resources/CommonErrorMessages.resx |

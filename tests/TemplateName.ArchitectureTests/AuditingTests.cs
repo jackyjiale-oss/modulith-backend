@@ -59,6 +59,9 @@ public sealed class AuditingTests
                 //#if (includeSample)
                 "TemplateName.Modules.Sample.Domain.LeaveRequests.LeaveRequest",
                 //#endif
+                //#if (files)
+                "TemplateName.Modules.Files.Domain.Files.FileObject",
+                //#endif
                 "TemplateName.Modules.Auth.Domain.Users.User",
                 "TemplateName.Modules.Auth.Domain.Roles.Role",
                 "TemplateName.Modules.Auth.Domain.Roles.RolePermission",
@@ -77,6 +80,9 @@ public sealed class AuditingTests
         ignored["Role"].ShouldBe(["NormalizedName"]);
         //#if (includeSample)
         ignored["LeaveRequest"].ShouldBeEmpty();
+        //#endif
+        //#if (files)
+        ignored["FileObject"].ShouldBe(["StorageKey", "ThumbnailStorageKey"], ignoreOrder: true);
         //#endif
         ignored["RolePermission"].ShouldBeEmpty();
         ignored["UserRole"].ShouldBeEmpty();

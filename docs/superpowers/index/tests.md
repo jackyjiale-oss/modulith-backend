@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 248
+Rows: 249
 
 ## Folders
 
@@ -206,6 +206,7 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/JwtValidation.cs | tests/TemplateName.UnitTests/Auth/JwtValidationTests.cs |
 | src/Modules/Auth/TemplateName.Modules.Auth/Infrastructure/Tokens/SigningKeyProvider.cs | tests/TemplateName.UnitTests/Auth/SigningKeyProviderTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/FilesPermissionSource.cs | tests/TemplateName.UnitTests/Files/FilesPermissionSourceTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileObject.cs | tests/TemplateName.UnitTests/Files/Domain/FileObjectTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Abstractions/ChannelSendResult.cs | tests/TemplateName.UnitTests/Notifications/ChannelSendResultTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Admin/DestinationMask.cs | tests/TemplateName.UnitTests/Notifications/DestinationMaskTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Catalog/AuthNotificationTypes.cs | tests/TemplateName.UnitTests/Notifications/AuthNotificationTypesTests.cs |

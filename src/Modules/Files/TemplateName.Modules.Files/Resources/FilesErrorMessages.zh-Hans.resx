@@ -42,4 +42,25 @@
   <data name="files.not_found" xml:space="preserve">
     <value>未找到文件“{id}”。</value>
   </data>
+  <data name="files.too_large" xml:space="preserve">
+    <value>文件超出了该类型允许的大小。</value>
+  </data>
+  <data name="files.type_not_allowed" xml:space="preserve">
+    <value>不允许上传此类型的文件。</value>
+  </data>
+  <data name="files.content_mismatch" xml:space="preserve">
+    <value>文件内容与其文件扩展名不符。</value>
+  </data>
+  <data name="files.malformed_upload" xml:space="preserve">
+    <value>上传内容必须恰好包含一个非空文件。</value>
+  </data>
+  <data name="files.quota_exceeded" xml:space="preserve">
+    <value>保存此文件将超出您的存储配额。</value>
+  </data>
+  <data name="files.not_available" xml:space="preserve">
+    <value>该文件不可用。</value>
+  </data>
+  <data name="files.not_scanning" xml:space="preserve">
+    <value>该文件已不在处理中。</value>
+  </data>
 </root>
