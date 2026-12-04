@@ -86,6 +86,14 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
     internal RecordingInAppNotificationPusher InAppPusher { get; } = new();
 
     //#endif
+    //#if (files)
+    /// <summary>
+    /// The storage root (<c>Files:Local:RootPath</c>) of the hosts built by this factory: a folder of its own under the system temp path,
+    /// deleted when the factory is disposed. A test that needs an empty root gives its derived host another one with <c>UseSetting</c>.
+    /// </summary>
+    internal string FilesRootPath { get; } = Path.Combine(Path.GetTempPath(), "TemplateName.Files.IntegrationTests", Guid.NewGuid().ToString("N"));
+
+    //#endif
     /// <summary>
     /// The OpenID Connect provider behind the <c>oidc-discovery</c> client of every host built by this factory: it answers discovery and the
     /// key set at any address and signs ID tokens on <see cref="Time"/>. <c>Google</c> is the one enabled provider (client ID
@@ -169,6 +177,12 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         await base.DisposeAsync();
         await _sqlServer.DisposeAsync();
         IdentityProvider.Dispose();
+        //#if (files)
+        if (Directory.Exists(FilesRootPath))
+        {
+            Directory.Delete(FilesRootPath, recursive: true);
+        }
+        //#endif
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -184,6 +198,9 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         builder.UseSetting("Auth:Password:CheckBreached", "false");
         builder.UseSetting("ConnectionStrings:Database", TestsDatabase.ConnectionString);
         builder.UseSetting($"ConnectionStrings:{PersistenceTestsConnectionStringName}", PersistenceTestsDatabase.ConnectionString);
+        //#if (files)
+        builder.UseSetting("Files:Local:RootPath", FilesRootPath);
+        //#endif
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {

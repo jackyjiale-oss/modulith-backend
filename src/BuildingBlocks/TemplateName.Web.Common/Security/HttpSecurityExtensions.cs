@@ -23,6 +23,11 @@ public static class HttpSecurityExtensions
 
     // English default; CustomizeProblemDetails replaces it with the CommonErrorMessages entry for the caller's language.
     private const string RateLimitExceededDetail = "Too many requests. Try again later.";
+    //#if (files)
+
+    // Uploads per user per minute under the FilesUpload policy: enough for a gallery picked at once, far below what fills a disk.
+    internal const int FilesUploadPermitLimit = 30;
+    //#endif
 
     /// <summary>
     /// Registers CORS (listed origins only), the global rate limiter, the <see cref="RateLimitPolicies.AuthStrict"/> policy and
@@ -30,6 +35,9 @@ public static class HttpSecurityExtensions
     /// validated on start and read lazily. Both limiters get each partition's fixed window from <see cref="IFixedWindowLimiterFactory"/>,
     /// which is registered here as the in-memory default unless one is registered already (<c>AddPlatformRedis</c> replaces it either way).
     /// </summary>
+    //#if (files)
+    // It registers the RateLimitPolicies.FilesUpload policy as well: FilesUploadPermitLimit uploads a minute per user, with no setting.
+    //#endif
     public static IServiceCollection AddHttpSecurity(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<ApiCorsOptions>().Bind(configuration.GetSection(ApiCorsOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
@@ -56,6 +64,9 @@ public static class HttpSecurityExtensions
                 limiterOptions.AddPolicy(
                     RateLimitPolicies.AuthStrict,
                     httpContext => CreateAuthStrictPartition(httpContext, rateLimitingOptions.Value, limiterFactory));
+                //#if (files)
+                limiterOptions.AddPolicy(RateLimitPolicies.FilesUpload, httpContext => CreateFilesUploadPartition(httpContext, limiterFactory));
+                //#endif
             });
 
         services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<ApiForwardedHeadersOptions>>(
@@ -78,6 +89,14 @@ public static class HttpSecurityExtensions
             ClientAddressPartitionKey(httpContext),
             partitionKey => limiterFactory.Create(RateLimitPolicies.AuthStrict, partitionKey, options.AuthStrictPermitLimit, options.AuthStrictWindow));
 
+    //#if (files)
+    /// <summary>A fixed window of <see cref="FilesUploadPermitLimit"/> uploads a minute per signed-in user, else per client address.</summary>
+    private static RateLimitPartition<string> CreateFilesUploadPartition(HttpContext httpContext, IFixedWindowLimiterFactory limiterFactory)
+        => RateLimitPartition.Get(
+            ResolvePartitionKey(httpContext),
+            partitionKey => limiterFactory.Create(RateLimitPolicies.FilesUpload, partitionKey, FilesUploadPermitLimit, TimeSpan.FromMinutes(1)));
+
+    //#endif
     /// <summary><c>user:{sub}</c> for an authenticated caller, else <see cref="ClientAddressPartitionKey"/>.</summary>
     private static string ResolvePartitionKey(HttpContext httpContext)
     {

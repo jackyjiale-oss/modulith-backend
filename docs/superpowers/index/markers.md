@@ -2,7 +2,7 @@
 
 # Template switch markers
 
-Rows: 64
+Rows: 66
 
 | file | kinds | expressions |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Rows: 64
 | docs/building-blocks/application-common.md | <!--#if | includeSample |
 | docs/building-blocks/infrastructure-common.md | <!--#if | caching == "redis"; includeSample; notifications |
 | docs/building-blocks/platform-redis.md | <!--#if | notifications |
-| docs/building-blocks/web-common.md | <!--#if | caching == "redis"; includeSample; notifications; notifications && includeSample && files |
+| docs/building-blocks/web-common.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
 | docs/coding-conventions.md | <!--#if | notifications |
 | docs/deployment/docker.md | <!--#if | notifications |
 | docs/deployment/production-checklist.md | <!--#if | caching == "redis"; notifications |
@@ -37,6 +37,8 @@ Rows: 64
 | docs/modules/sample.md | <!--#if | notifications && files |
 | docs/runbooks/dead-letter-replay.md | <!--#if | notifications |
 | docs/services/api.md | <!--#if | caching == "redis"; files; includeSample; notifications; notifications && includeSample && files |
+| src/BuildingBlocks/TemplateName.Web.Common/Security/HttpSecurityExtensions.cs | //#if | files |
+| src/BuildingBlocks/TemplateName.Web.Common/Security/RateLimitPolicies.cs | //#if | files |
 | src/Host/TemplateName.Api/Program.cs | //#if | caching == "redis"; files; includeSample; notifications |
 | src/Host/TemplateName.Api/TemplateName.Api.csproj | <!--#if | caching == "redis"; files; includeSample; notifications |
 | src/Host/TemplateName.Api/appsettings.json | //#if | caching == "redis"; files; notifications |
@@ -60,7 +62,7 @@ Rows: 64
 | tests/TemplateName.IntegrationTests/Idempotency/IdempotencyCleanupJobTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Inbox/InboxCleanupJobTests.cs | //#if | notifications |
 | tests/TemplateName.IntegrationTests/Infrastructure/IntegrationTestBase.cs | //#if | notifications |
-| tests/TemplateName.IntegrationTests/Infrastructure/IntegrationTestWebAppFactory.cs | //#if | notifications |
+| tests/TemplateName.IntegrationTests/Infrastructure/IntegrationTestWebAppFactory.cs | //#if | files; notifications |
 | tests/TemplateName.IntegrationTests/Infrastructure/ProductionHosts.cs | //#if | files |
 | tests/TemplateName.IntegrationTests/Localization/LocalizationTests.cs | //#if | includeSample |
 | tests/TemplateName.IntegrationTests/Notifications/AdminDeliveryTests.cs | //#if | includeSample |

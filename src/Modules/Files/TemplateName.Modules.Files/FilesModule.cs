@@ -9,6 +9,7 @@ using TemplateName.Infrastructure.Common.Outbox;
 using TemplateName.Infrastructure.Common.Persistence;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Abstractions;
+using TemplateName.Modules.Files.Endpoints;
 using TemplateName.Modules.Files.Infrastructure.Persistence;
 using TemplateName.Modules.Files.Infrastructure.Storage;
 using TemplateName.Modules.Files.Resources;
@@ -58,6 +59,6 @@ public static class FilesModule
         services.AddSingleton<IFileStorage, LocalFileStorage>();
     }
 
-    /// <summary>Maps the module's endpoints; <paramref name="app"/> is the host's <c>/api/v1</c> group. Nothing is mapped yet.</summary>
-    public static IEndpointRouteBuilder MapFilesEndpoints(this IEndpointRouteBuilder app) => app;
+    /// <summary>Maps the module's endpoints (<c>files</c>); <paramref name="app"/> is the host's <c>/api/v1</c> group.</summary>
+    public static IEndpointRouteBuilder MapFilesEndpoints(this IEndpointRouteBuilder app) => app.MapFileEndpoints();
 }

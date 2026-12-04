@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 259
+Rows: 261
 
 ## Folders
 
@@ -215,6 +215,8 @@ Pairs `Foo.cs` under `src/` (not under `Migrations`) with `FooTests.cs` under `t
 | src/Modules/Files/TemplateName.Modules.Files/Application/Inspection/FileTypePolicy.cs | tests/TemplateName.UnitTests/Files/Inspection/FileTypePolicyTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Application/Inspection/FileTypeSniffer.cs | tests/TemplateName.UnitTests/Files/Inspection/FileTypeSnifferTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Domain/Files/FileObject.cs | tests/TemplateName.UnitTests/Files/Domain/FileObjectTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Endpoints/FileEndpoints.cs | tests/TemplateName.UnitTests/Files/Endpoints/FileEndpointsTests.cs |
+| src/Modules/Files/TemplateName.Modules.Files/Endpoints/MultipartUpload.cs | tests/TemplateName.UnitTests/Files/Endpoints/MultipartUploadTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Storage/FilesStorageStartupCheck.cs | tests/TemplateName.UnitTests/Files/FilesStorageStartupCheckTests.cs |
 | src/Modules/Files/TemplateName.Modules.Files/Infrastructure/Storage/LocalFileStorage.cs | tests/TemplateName.UnitTests/Files/Storage/LocalFileStorageTests.cs |
 | src/Modules/Notifications/TemplateName.Modules.Notifications/Application/Abstractions/ChannelSendResult.cs | tests/TemplateName.UnitTests/Notifications/ChannelSendResultTests.cs |

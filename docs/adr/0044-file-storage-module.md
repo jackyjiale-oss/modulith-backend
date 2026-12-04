@@ -61,6 +61,8 @@ Per Microsoft's upload documentation (`https://learn.microsoft.com/en-us/aspnet/
 ### Storage and upload decisions (the design's table, in brief)
 A `TemplateName.Modules.Files` module and `.Files.Contracts`, schema `files`, switch `files`, default on; an internal `IFileStorage` with a Local provider; streamed multipart, one file per request, per-kind limits; private files streamed by the API with Range support; a scan seam (pass-through by default), EXIF stripped by re-encoding and one thumbnail size; other modules attach by `FileId` through `IFileDirectory` and Files raises `FileDeletedIntegrationEvent`; no tenancy. The store's root must be outside the site and the content root, because the IIS script mirrors the publish folder over the site with `/MIR`.
 
+**One file per request, in practice.** The endpoint streams the first file part into the store and never reads what follows it, so a second file part is ignored rather than refused: refusing it would mean reading past a file that is already stored, then deleting it again. Text fields before the file part are skipped (8 KiB each at most). The upload is not idempotent, because the idempotency middleware buffers and hashes the whole body.
+
 ## Consequences
 - A new third-party dependency with a native library in the API image (about 12 MB on `linux-x64`). The image build, `container-verify.sh` and a project's own runtime identifier must carry the Linux natives; a project that publishes for another OS gets its natives from `SkiaSharp` itself (Windows, macOS) or needs the matching package.
 - SkiaSharp 4.x is recent; a pin moves only with a check of the image run above and of the licence expression.
