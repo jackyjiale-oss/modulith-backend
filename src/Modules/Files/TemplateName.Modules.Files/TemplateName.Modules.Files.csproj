@@ -5,6 +5,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Image processing (ADR 0044); only Infrastructure/Processing uses it. The Linux natives are a separate package, which the API image needs. -->
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\TemplateName.SharedKernel\TemplateName.SharedKernel.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\TemplateName.Application.Common\TemplateName.Application.Common.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\TemplateName.Infrastructure.Common\TemplateName.Infrastructure.Common.csproj" />

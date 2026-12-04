@@ -9,8 +9,10 @@ using TemplateName.Infrastructure.Common.Outbox;
 using TemplateName.Infrastructure.Common.Persistence;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Abstractions;
+using TemplateName.Modules.Files.Application.Processing;
 using TemplateName.Modules.Files.Endpoints;
 using TemplateName.Modules.Files.Infrastructure.Persistence;
+using TemplateName.Modules.Files.Infrastructure.Processing;
 using TemplateName.Modules.Files.Infrastructure.Storage;
 using TemplateName.Modules.Files.Resources;
 
@@ -21,7 +23,8 @@ public static class FilesModule
 {
     /// <summary>
     /// Registers the module's context (schema <c>files</c>), outbox, handlers and validators, repository, error messages
-    /// (<c>FilesErrorMessages</c>), permission source, unit of work and storage settings (<c>Files</c>, see <see cref="AddStorage"/>).
+    /// (<c>FilesErrorMessages</c>), permission source, unit of work, storage settings (<c>Files</c>, see <see cref="AddStorage"/>), and the
+    /// scanner and image processor that the upload's outbox handler uses.
     /// Call it after <c>AddInfrastructureCommon</c> and before <c>AddApplicationDecorators</c>.
     /// </summary>
     public static IServiceCollection AddFilesModule(this IServiceCollection services, IConfiguration configuration)
@@ -39,6 +42,11 @@ public static class FilesModule
 
         services.AddScoped<IFileObjectRepository, FileObjectRepository>();
         services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<FilesDbContext>());
+
+        // The outbox handler's collaborators: the default scanner reports every file clean, and a project replaces this registration to
+        // plug a real one in (PassThroughFileScanner).
+        services.TryAddScoped<IFileScanner, PassThroughFileScanner>();
+        services.AddSingleton<IImageProcessor, ImageProcessor>();
 
         return services;
     }

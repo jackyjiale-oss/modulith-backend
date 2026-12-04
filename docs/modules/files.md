@@ -49,7 +49,16 @@ None.
 
 ## Background processing
 
-None.
+`FileUploadedDomainEventHandler` (`Application/Processing/`) runs from the Files outbox after an upload is saved. Delivery is at least once, so it does nothing to a file that is deleted or no longer `Scanning`. It passes the blob to `IFileScanner`; an `Infected` verdict quarantines the file. A document or video then becomes `Available` with its bytes untouched. An image goes to `IImageProcessor` (SkiaSharp, `Infrastructure/Processing/ImageProcessor.cs`, ADR 0044):
+
+- The dimensions are read from the header. An image over `Files:Images:MaxPixels` is quarantined before any pixel is decoded, and so is an image that does not decode.
+- JPEG, PNG and WebP are decoded with the EXIF orientation applied and encoded again in their own format (JPEG and WebP at quality 90). This drops EXIF (location, camera), XMP, ICC profiles, comments and any bytes after the image's end.
+- A GIF is kept as uploaded, because Skia cannot encode GIF and a change of type would break animation. Only its first frame is decoded, to prove it is an image. Its metadata and any trailing bytes are **not** stripped.
+- Every image gets a WebP thumbnail (`IImageProcessor.ThumbnailContentType`, `image/webp`) at most `Files:Images:ThumbnailLongEdge` on its longer side. A smaller image is never scaled up.
+
+The thumbnail is written under a new key. The re-encoded image then replaces the original under the file's own key. The size and SHA-256 of the bytes actually written are saved with `Available`, and so are the dimensions. A quarantined file's blob stays until the retention sweep. Any other failure throws, and the outbox retries.
+
+The default scanner, `PassThroughFileScanner`, reports every file clean. A project plugs a real scanner in by replacing the `IFileScanner` registration after `AddFilesModule`.
 
 ## Observability
 
