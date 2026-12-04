@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Hosting;
-using TemplateName.Modules.Files.Infrastructure;
+using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Infrastructure.Storage;
 
 namespace TemplateName.UnitTests.Files;

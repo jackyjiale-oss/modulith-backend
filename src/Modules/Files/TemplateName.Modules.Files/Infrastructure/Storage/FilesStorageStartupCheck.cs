@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using TemplateName.Modules.Files.Application;
 
 namespace TemplateName.Modules.Files.Infrastructure.Storage;
 

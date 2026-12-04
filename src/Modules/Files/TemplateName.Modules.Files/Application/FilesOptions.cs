@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using TemplateName.Modules.Files.Domain.Files;
 
-namespace TemplateName.Modules.Files.Infrastructure;
+namespace TemplateName.Modules.Files.Application;
 
 /// <summary>
 /// The Files module's settings (section <c>Files</c>), validated when the host starts. The shipped <c>appsettings.json</c> carries every

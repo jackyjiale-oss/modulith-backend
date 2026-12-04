@@ -9,7 +9,6 @@ using TemplateName.Infrastructure.Common.Outbox;
 using TemplateName.Infrastructure.Common.Persistence;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Abstractions;
-using TemplateName.Modules.Files.Infrastructure;
 using TemplateName.Modules.Files.Infrastructure.Persistence;
 using TemplateName.Modules.Files.Infrastructure.Storage;
 using TemplateName.Modules.Files.Resources;

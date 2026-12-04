@@ -4,8 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using TemplateName.Modules.Files;
+using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Domain.Files;
-using TemplateName.Modules.Files.Infrastructure;
 using TemplateName.Modules.Files.Infrastructure.Storage;
 
 namespace TemplateName.UnitTests.Files;
