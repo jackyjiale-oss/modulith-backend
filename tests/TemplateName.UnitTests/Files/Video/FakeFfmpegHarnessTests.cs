@@ -215,6 +215,163 @@ public sealed class FakeFfmpegHarnessTests
         Should.NotThrow(fake.Dispose);
     }
 
+    [Fact]
+    public void Default_frame_is_a_valid_png()
+    {
+        using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
+        var png = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(fake.Path)!, "frame.png"));
+
+        png.Take(PngSignature.Length).ShouldBe(PngSignature);
+        // Walk the chunks by structure (length, type, data, CRC) with no image library: IHDR first, IDAT inflating to whole rows, IEND last.
+        var offset = PngSignature.Length;
+        var types = new List<string>();
+        var width = 0;
+        var height = 0;
+        var colorType = 0;
+        using var imageData = new MemoryStream();
+        while (offset < png.Length)
+        {
+            var length = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4));
+            var type = Encoding.ASCII.GetString(png, offset + 4, 4);
+            var data = png.AsSpan(offset + 8, length);
+            var crc = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset + 8 + length, 4));
+            Crc32(png.AsSpan(offset + 4, 4 + length)).ShouldBe(crc, type);
+            types.Add(type);
+            if (type == "IHDR")
+            {
+                width = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data[..4]);
+                height = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.Slice(4, 4));
+                data[8].ShouldBe((byte)8);
+                colorType = data[9];
+            }
+            else if (type == "IDAT")
+            {
+                imageData.Write(data);
+            }
+
+            offset += 12 + length;
+        }
+
+        offset.ShouldBe(png.Length);
+        types.First().ShouldBe("IHDR");
+        types.ShouldContain("IDAT");
+        types.Last().ShouldBe("IEND");
+        width.ShouldBeGreaterThan(0);
+        height.ShouldBeGreaterThan(0);
+        var bytesPerPixel = colorType == 2 ? 3 : 4;
+        imageData.Position = 0;
+        using var raw = new MemoryStream();
+        using (var inflate = new System.IO.Compression.ZLibStream(imageData, System.IO.Compression.CompressionMode.Decompress))
+        {
+            inflate.CopyTo(raw);
+        }
+
+        raw.Length.ShouldBe(height * (1 + (width * bytesPerPixel)));
+    }
+
+    [Fact]
+    public void ChildProcessId_is_null_while_the_file_is_locked_or_unparsable()
+    {
+        using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Sleep);
+        var file = Path.Combine(Path.GetDirectoryName(fake.Path)!, "child.pid");
+
+        using (new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            fake.ChildProcessId.ShouldBeNull();
+        }
+
+        File.WriteAllText(file, "not a number");
+        fake.ChildProcessId.ShouldBeNull();
+        File.WriteAllText(file, string.Empty);
+        fake.ChildProcessId.ShouldBeNull();
+        File.WriteAllText(file, "1234");
+        fake.ChildProcessId.ShouldBe(1234);
+    }
+
+    [Fact]
+    public async Task ChildProcessId_never_throws_while_the_sleep_scenario_starts()
+    {
+        using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Sleep);
+        using var process = Start(fake.Path);
+        try
+        {
+            process.StandardInput.Close();
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            var reads = 0;
+            while (DateTime.UtcNow < deadline)
+            {
+                reads++;
+                if (fake.ChildProcessId is not null)
+                {
+                    break;
+                }
+            }
+
+            fake.ChildProcessId.ShouldNotBeNull();
+            reads.ShouldBeGreaterThan(0);
+            await Task.Delay(100, Cancel);
+        }
+        finally
+        {
+            process.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact]
+    public async Task Dispose_does_not_throw_when_the_child_is_already_gone()
+    {
+        var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Sleep);
+        using var process = Start(fake.Path);
+        try
+        {
+            process.StandardInput.Close();
+            await WaitUntilAsync(() => fake.ChildProcessId is not null);
+            var childId = fake.ChildProcessId.ShouldNotBeNull();
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(Cancel);
+            await WaitUntilAsync(() => !IsRunning(childId));
+
+            Should.NotThrow(fake.Dispose);
+            Directory.Exists(Path.GetDirectoryName(fake.Path)!).ShouldBeFalse();
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+
+            fake.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Dispose_does_not_kill_a_process_that_is_not_the_fake()
+    {
+        // A recycled process id must not cost an unrelated process its life: a copy of the program under another name stands in for it.
+        var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
+        using var host = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
+        var hostFolder = Path.GetDirectoryName(host.Path)!;
+        var bystanderPath = Path.Combine(hostFolder, OperatingSystem.IsWindows() ? "bystander.exe" : "bystander");
+        File.Copy(host.Path, bystanderPath);
+        using var bystander = Start(bystanderPath, ["--fake-ffmpeg-sleeper"]);
+        try
+        {
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(fake.Path)!, "child.pid"), bystander.Id.ToString(CultureInfo.InvariantCulture));
+
+            fake.Dispose();
+            await Task.Delay(500, Cancel);
+
+            bystander.HasExited.ShouldBeFalse();
+        }
+        finally
+        {
+            bystander.Kill(entireProcessTree: true);
+            await bystander.WaitForExitAsync(Cancel);
+            fake.Dispose();
+        }
+    }
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private static bool IsRunning(int processId)
@@ -296,6 +453,21 @@ public sealed class FakeFfmpegHarnessTests
         await process.WaitForExitAsync(Cancel);
         process.StandardInput.Close();
         return new RunResult(process.ExitCode, output.ToArray(), await errorTask);
+    }
+
+    private static uint Crc32(ReadOnlySpan<byte> bytes)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var value in bytes)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+        }
+
+        return ~crc;
     }
 
     private sealed record RunResult(int ExitCode, byte[] Output, string Error);

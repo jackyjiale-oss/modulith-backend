@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using TemplateName.UnitTests.Files.Processing;
 
 namespace TemplateName.UnitTests.Files.Video;
+
+// This file uses the base class library only (no test framework, no image library, no other test file), so another test project can
+// link it with a <Compile Include=... Link=...> item as it does the identity provider fake.
 
 /// <summary>What the fake ffmpeg (tests/TemplateName.Tests.FakeFfmpeg) does when it is started.</summary>
 internal enum FakeFfmpegScenario
@@ -67,13 +69,22 @@ internal sealed class FakeFfmpeg : IDisposable
     {
         get
         {
-            var file = InFolder("child.pid");
-            if (!File.Exists(file))
+            // The fake writes the file under another name and moves it into place, so a read sees all of it or none; a file that is
+            // still locked, or has no number in it, is "not yet" all the same.
+            try
+            {
+                var file = InFolder("child.pid");
+                if (!File.Exists(file))
+                {
+                    return null;
+                }
+
+                return int.TryParse(File.ReadAllText(file), CultureInfo.InvariantCulture, out var id) ? id : null;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 return null;
             }
-
-            return int.TryParse(File.ReadAllText(file), CultureInfo.InvariantCulture, out var id) ? id : null;
         }
     }
 
@@ -123,13 +134,19 @@ internal sealed class FakeFfmpeg : IDisposable
             if (ChildProcessId is { } id)
             {
                 using var child = Process.GetProcessById(id);
-                child.Kill(entireProcessTree: true);
-                child.WaitForExit(2000);
+
+                // The id may have been given to another program since: only a copy of the fake is killed.
+                if (child.ProcessName.StartsWith("fake-ffmpeg", StringComparison.OrdinalIgnoreCase))
+                {
+                    child.Kill(entireProcessTree: true);
+                    child.WaitForExit(2000);
+                }
             }
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or IOException
+            or NotSupportedException or AggregateException or System.ComponentModel.Win32Exception)
         {
-            // Already gone, or not ours any more.
+            // Already gone, not ours any more, or not killable: Dispose never throws.
         }
     }
 }
@@ -139,10 +156,26 @@ internal static class FakeFfmpegHarness
     /// <summary>The folder the test projects' build puts the helper's output in (<c>$(OutDir)fake-ffmpeg</c>).</summary>
     private static string BuiltHelperFolder => System.IO.Path.Combine(AppContext.BaseDirectory, "fake-ffmpeg");
 
+    /// <summary>A minimal valid PNG: 1x1 pixel, 8-bit RGB (one red pixel), one IDAT chunk. Hard-coded so the harness needs no image library.</summary>
+    private static readonly byte[] DefaultFrame =
+    [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00,
+        0x90, 0x77, 0x53, 0xDE,
+        0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00,
+        0xC9, 0xFE, 0x92, 0xEF,
+        0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+
     /// <summary>
     /// Copies the built helper into a fresh folder (<c>{temp}/Template Name Fake Ffmpeg/{guid}</c>), writes the scenario and the frame
-    /// next to it and returns the fake. <paramref name="frame"/> defaults to a small valid PNG.
+    /// next to it and returns the fake. <paramref name="frame"/> defaults to a minimal valid PNG.
     /// </summary>
+    /// <remarks>
+    /// The program is an apphost, so it must find a .NET runtime without environment variables when the caller clears the environment
+    /// (the Windows registry, or on Linux a global install: /usr/share/dotnet, /usr/lib/dotnet or /etc/dotnet/install_location). If a
+    /// test that clears the environment cannot start the fake, look there first when triaging a CI failure.
+    /// </remarks>
     internal static FakeFfmpeg Create(FakeFfmpegScenario scenario, byte[]? frame = null)
     {
         var source = BuiltHelperFolder;
@@ -159,7 +192,7 @@ internal static class FakeFfmpegHarness
         }
 
         File.WriteAllText(System.IO.Path.Combine(folder, "scenario.txt"), scenario.ToString());
-        File.WriteAllBytes(System.IO.Path.Combine(folder, "frame.png"), frame ?? ImageFixtures.Png(16, 9));
+        File.WriteAllBytes(System.IO.Path.Combine(folder, "frame.png"), frame ?? DefaultFrame);
 
         var program = System.IO.Path.Combine(folder, OperatingSystem.IsWindows() ? "fake-ffmpeg.exe" : "fake-ffmpeg");
         if (!OperatingSystem.IsWindows())

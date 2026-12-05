@@ -44,7 +44,10 @@ switch (scenario)
             ArgumentList = { SleeperFlag },
         }))
         {
-            File.WriteAllText(Path.Combine(folder, "child.pid"), sleeper!.Id.ToString(CultureInfo.InvariantCulture));
+            // Written under another name and moved into place, so a test polling for child.pid never reads half of it.
+            var pending = Path.Combine(folder, "child.pid.tmp");
+            File.WriteAllText(pending, sleeper!.Id.ToString(CultureInfo.InvariantCulture));
+            File.Move(pending, Path.Combine(folder, "child.pid"), overwrite: true);
             Thread.Sleep(TimeSpan.FromHours(1));
         }
 
