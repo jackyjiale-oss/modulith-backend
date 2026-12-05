@@ -19,7 +19,7 @@ internal static class FileErrors
 
     public static readonly Error MalformedUpload = Error.Validation(
         "files.malformed_upload",
-        "The upload must contain exactly one non-empty file.");
+        "The upload must contain a non-empty file.");
 
     public static readonly Error QuotaExceeded = Error.Conflict(
         "files.quota_exceeded",

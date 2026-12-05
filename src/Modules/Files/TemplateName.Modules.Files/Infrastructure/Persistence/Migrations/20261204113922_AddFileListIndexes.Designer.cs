@@ -174,6 +174,10 @@ namespace TemplateName.Modules.Files.Infrastructure.Persistence.Migrations
                     b.HasIndex("StorageKey")
                         .IsUnique();
 
+                    b.HasIndex("ThumbnailStorageKey")
+                        .IsUnique()
+                        .HasFilter("[ThumbnailStorageKey] IS NOT NULL");
+
                     b.HasIndex("CreatedAt", "Id");
 
                     b.HasIndex("OriginalFileName", "Id");

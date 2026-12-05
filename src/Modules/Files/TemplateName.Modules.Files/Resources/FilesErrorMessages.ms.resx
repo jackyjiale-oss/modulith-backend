@@ -52,7 +52,7 @@
     <value>Kandungan fail tidak sepadan dengan sambungan nama failnya.</value>
   </data>
   <data name="files.malformed_upload" xml:space="preserve">
-    <value>Muat naik mesti mengandungi tepat satu fail yang tidak kosong.</value>
+    <value>Muat naik mesti mengandungi fail yang tidak kosong.</value>
   </data>
   <data name="files.quota_exceeded" xml:space="preserve">
     <value>Menyimpan fail ini akan melebihi kuota storan anda.</value>

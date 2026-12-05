@@ -52,7 +52,7 @@
     <value>The content of the file does not match its file name extension.</value>
   </data>
   <data name="files.malformed_upload" xml:space="preserve">
-    <value>The upload must contain exactly one non-empty file.</value>
+    <value>The upload must contain a non-empty file.</value>
   </data>
   <data name="files.quota_exceeded" xml:space="preserve">
     <value>Storing this file would exceed your storage quota.</value>

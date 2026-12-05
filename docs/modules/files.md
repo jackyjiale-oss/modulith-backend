@@ -178,7 +178,7 @@ A module that lets its users attach a file (a profile picture, a receipt on an e
 | `files.too_large` | 413 | — | The file is larger than the size allowed for its type. |
 | `files.type_not_allowed` | 415 | — | This type of file is not allowed. |
 | `files.content_mismatch` | 415 | — | The content of the file does not match its file name extension. |
-| `files.malformed_upload` | 400 | — | The upload must contain exactly one non-empty file. |
+| `files.malformed_upload` | 400 | — | The upload must contain a non-empty file. |
 | `files.quota_exceeded` | 409 | — | Storing this file would exceed your storage quota. |
 | `files.not_available` | 409 | — | The file is not available. |
 | `files.not_scanning` | 409 | — | The file is no longer being processed. |

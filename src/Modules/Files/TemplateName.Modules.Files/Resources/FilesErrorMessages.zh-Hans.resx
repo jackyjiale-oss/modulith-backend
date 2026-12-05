@@ -52,7 +52,7 @@
     <value>文件内容与其文件扩展名不符。</value>
   </data>
   <data name="files.malformed_upload" xml:space="preserve">
-    <value>上传内容必须恰好包含一个非空文件。</value>
+    <value>上传内容必须包含一个非空文件。</value>
   </data>
   <data name="files.quota_exceeded" xml:space="preserve">
     <value>保存此文件将超出您的存储配额。</value>

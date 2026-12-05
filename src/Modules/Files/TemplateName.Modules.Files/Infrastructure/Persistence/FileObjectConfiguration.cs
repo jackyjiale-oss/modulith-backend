@@ -32,6 +32,10 @@ internal sealed class FileObjectConfiguration : IEntityTypeConfiguration<FileObj
 
         builder.HasIndex(file => file.StorageKey).IsUnique();
 
+        // A thumbnail blob belongs to one file; the filter lets every file without one share NULL. It also serves the cleanup job's
+        // orphan lookup, which matches listed keys against both key columns.
+        builder.HasIndex(file => file.ThumbnailStorageKey).IsUnique().HasFilter("[ThumbnailStorageKey] IS NOT NULL");
+
         // One index per sort of the file lists, ending in (Column, Id) like the keyset (FileSortFields, review P7): the owner's list (and the
         // administrators' ownerUserId filter) leads with the owner, the administrators' unfiltered list does not. The status index serves the
         // processing and cleanup scans.

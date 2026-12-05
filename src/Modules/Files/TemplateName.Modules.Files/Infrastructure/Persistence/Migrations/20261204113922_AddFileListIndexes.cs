@@ -39,6 +39,14 @@ namespace TemplateName.Modules.Files.Infrastructure.Persistence.Migrations
                 schema: "files",
                 table: "FileObjects",
                 columns: new[] { "SizeBytes", "Id" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FileObjects_ThumbnailStorageKey",
+                schema: "files",
+                table: "FileObjects",
+                column: "ThumbnailStorageKey",
+                unique: true,
+                filter: "[ThumbnailStorageKey] IS NOT NULL");
         }
 
         /// <inheritdoc />
@@ -66,6 +74,11 @@ namespace TemplateName.Modules.Files.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropIndex(
                 name: "IX_FileObjects_SizeBytes_Id",
+                schema: "files",
+                table: "FileObjects");
+
+            migrationBuilder.DropIndex(
+                name: "IX_FileObjects_ThumbnailStorageKey",
                 schema: "files",
                 table: "FileObjects");
         }

@@ -77,6 +77,28 @@ public sealed class FilesPersistenceTests(IntegrationTestWebAppFactory factory) 
     }
 
     [Fact]
+    public async Task Thumbnail_storage_key_is_unique_but_many_files_may_have_none()
+    {
+        // Many rows without a thumbnail: the unique index is filtered to the rows that have one.
+        await SaveAsync(repository =>
+        {
+            repository.Add(NewFile("blobs/no-thumb-1"));
+            repository.Add(NewFile("blobs/no-thumb-2"));
+            repository.Add(NewFile("blobs/no-thumb-3"));
+        });
+
+        var first = NewFile("blobs/thumb-1");
+        first.MarkAvailable(10, "00", 4, 3, "thumbs/same").IsSuccess.ShouldBeTrue();
+        await SaveAsync(repository => repository.Add(first));
+        var second = NewFile("blobs/thumb-2");
+        second.MarkAvailable(10, "00", 4, 3, "thumbs/same").IsSuccess.ShouldBeTrue();
+
+        var exception = await Should.ThrowAsync<DbUpdateException>(() => SaveAsync(repository => repository.Add(second)));
+
+        exception.InnerException!.Message.ShouldContain("IX_FileObjects_ThumbnailStorageKey");
+    }
+
+    [Fact]
     public async Task Remove_soft_deletes_and_hides_the_row()
     {
         Factory.CurrentUser.UserId = Owner;
