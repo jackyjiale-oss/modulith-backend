@@ -17,6 +17,15 @@ public sealed class ImageProcessorTests
         Images = new ImageOptions { MaxPixels = 4_000_000, ThumbnailLongEdge = ThumbnailLongEdge },
     }));
 
+    /// <summary>A quarter of an image, where the orientation test looks for the red block.</summary>
+    public enum Quadrant
+    {
+        TopLeft,
+        TopRight,
+        BottomRight,
+        BottomLeft,
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -77,6 +86,42 @@ public sealed class ImageProcessorTests
         // Turned clockwise, the red top-left quarter is now the top-right one.
         IsRed(bitmap.GetPixel(75, 25)).ShouldBeTrue();
         IsRed(bitmap.GetPixel(25, 25)).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(1, false, Quadrant.TopLeft)]
+    [InlineData(2, false, Quadrant.TopRight)] // mirrored left to right
+    [InlineData(3, false, Quadrant.BottomRight)] // turned 180 degrees
+    [InlineData(4, false, Quadrant.BottomLeft)] // mirrored top to bottom
+    [InlineData(5, true, Quadrant.TopLeft)] // transposed
+    [InlineData(6, true, Quadrant.TopRight)] // turned 90 degrees clockwise
+    [InlineData(7, true, Quadrant.BottomRight)] // transversed
+    [InlineData(8, true, Quadrant.BottomLeft)] // turned 90 degrees counterclockwise
+    public async Task Every_exif_orientation_is_applied_to_the_pixels(int orientation, bool swapsDimensions, Quadrant red)
+    {
+        // 200x100 with red in the top-left quarter: once the orientation is applied, the red quarter is where a viewer shows it.
+        var source = ImageFixtures.WithExif(ImageFixtures.Jpeg(200, 100), orientation: (ushort)orientation);
+
+        var result = await ReencodeAsync(source, "image/jpeg");
+
+        var (width, height) = swapsDimensions ? (100, 200) : (200, 100);
+        result.Width.ShouldBe(width);
+        result.Height.ShouldBe(height);
+        var bytes = ReadAll(result.Reencoded);
+        using (var codec = SKCodec.Create(new MemoryStream(bytes)))
+        {
+            codec.EncodedOrigin.ShouldBe(SKEncodedOrigin.TopLeft);
+        }
+
+        using var bitmap = SKBitmap.Decode(bytes);
+        bitmap.Width.ShouldBe(width);
+        bitmap.Height.ShouldBe(height);
+        foreach (var quadrant in Enum.GetValues<Quadrant>())
+        {
+            var x = quadrant is Quadrant.TopLeft or Quadrant.BottomLeft ? width / 4 : width * 3 / 4;
+            var y = quadrant is Quadrant.TopLeft or Quadrant.TopRight ? height / 4 : height * 3 / 4;
+            IsRed(bitmap.GetPixel(x, y)).ShouldBe(quadrant == red, $"orientation {orientation}, the {quadrant} quarter");
+        }
     }
 
     [Theory]
