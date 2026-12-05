@@ -2,7 +2,7 @@
 
 # Tests
 
-Rows: 270
+Rows: 271
 
 ## Folders
 
@@ -26,6 +26,7 @@ Rows: 270
 | TemplateName.IntegrationTests | Redis | Platform.Redis |
 | TemplateName.IntegrationTests | Sample | Sample |
 | TemplateName.IntegrationTests | UpgradePath | cross-cutting |
+| TemplateName.Tests.FakeFfmpeg | (flat) | - |
 | TemplateName.UnitTests | Application | Application.Common |
 | TemplateName.UnitTests | Audit | Audit |
 | TemplateName.UnitTests | Auth | Auth |

@@ -173,6 +173,7 @@
           "exclude": [
             "src/Modules/Files/**",
             "src/Host/TemplateName.Api/web.config",
+            "tests/TemplateName.Tests.FakeFfmpeg/**",
             "tests/TemplateName.UnitTests/Files/**",
             "tests/TemplateName.IntegrationTests/Files/**",
             "tests/TemplateName.IntegrationTests/UpgradePath/Seeds/Files/**",

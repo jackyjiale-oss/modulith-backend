@@ -1,0 +1,8 @@
+<Project>
+  <!-- Not the tests folder's props: this helper is a plain console program with no test framework and no package. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>
