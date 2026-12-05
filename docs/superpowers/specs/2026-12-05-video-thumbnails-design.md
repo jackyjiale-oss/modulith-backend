@@ -17,7 +17,7 @@ Success looks like this: with ffmpeg configured, a newly uploaded MP4 or WebM be
 | 3 | A poster failure (ffmpeg missing, crash, timeout, unreadable video, bad or over-cap frame) is **non-fatal**: one warning, the video ends `Available` without a thumbnail. No quarantine, no outbox retry loop | A preview must not block or condemn the video. Only host shutdown (cancellation) propagates so the outbox retries |
 | 4 | **New uploads only.** No backfill job and no regenerate endpoint | Chosen scope; videos uploaded before the path was set stay without a thumbnail |
 | 5 | The frame is turned into the thumbnail by the **existing `IImageProcessor`** | Reuses the sRGB conversion, pixel cap, resize and WebP encoding; no new image code |
-| 6 | ffmpeg is told the input format (forced demuxer) and may open only the `file` protocol | The upload is untrusted; this closes the known playlist and script tricks that make ffmpeg read other files or URLs |
+| 6 | ffmpeg is told the input format (forced demuxer) and may open only the `file` protocol | The upload is untrusted; measured on ffmpeg 9.1: without the forced demuxer a text file reads another local file through the `ffconcat` demuxer (any file name, a sibling in the same storage folder) or an HLS playlist (when named `.m3u8`); the forced demuxer stops both, the `file`-only whitelist is defence in depth (see "Measured") |
 | 7 | No new API error code and no API or database change | A poster failure is never shown to the user; `HasThumbnail` and `ThumbnailStorageKey` already exist |
 | 8 | A video's `Width` and `Height` stay `NULL` | The frame is scaled down for safety, so its size is not the video's size (this changes the first design note, which would have used the frame's size) |
 
@@ -38,12 +38,34 @@ Success looks like this: with ffmpeg configured, a newly uploaded MP4 or WebM be
 
 ## The ffmpeg invocation
 
-(Exact flags are fixed against a real ffmpeg in the plan's first task; they are recorded here from design, not yet measured.)
+The flags below are the design; they were run against a real ffmpeg and the confirmed argument list, demuxer names and scale filter are in "Measured" next.
 
 - Started with `ProcessStartInfo.ArgumentList` (never a shell), environment cleared, `BelowNormal` priority, no standard input.
 - Input: `-nostdin -hide_banner -loglevel error`, `-protocol_whitelist file`, `-f <demuxer for the detected type>` before `-i <path>`; seek `-ss <PosterOffset>` before the input for a fast seek.
-- Output: one frame, no audio, subtitles or data streams, scaled so neither side exceeds 1280 px, as PNG on standard output. If the video is shorter than the offset and no frame comes out, retry once at offset 0.
+- Output: one frame, no audio, subtitles or data streams, scaled so neither side exceeds 1280 px (and never upscaled), as PNG on standard output. If no frame comes out (exit code 0 and zero bytes: the video is shorter than the offset, or the frame at the offset is damaged), retry once at offset 0.
 - Limits: `Files:Video:Timeout` (the whole process tree is killed at the deadline); the PNG output is read with a cap of `Files:Video:MaxFrameBytes`, beyond which the run is a failure; standard error is read with a small cap for the log; the output must start with the PNG signature; the image processor's pixel cap still applies before decoding.
+
+## Measured
+
+Measured on 2026-12-05 with ffmpeg 9.1 (`9.1-essentials_build-www.gyan.dev`, gcc 16.2.0, `--enable-gpl --enable-version3`, libvpx and mpeg4 encoders present) on Windows 11 Pro 10.0.26300.9974, and the static Linux ffmpeg 9.1 of the `mwader/static-ffmpeg` image (gcc 15.2.0 Alpine, also GPL) in `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`. Fixtures were made with the `mpeg4` and `libvpx`/`libvpx-vp9` encoders (the Windows build has both). Every Windows run was started through `System.Diagnostics.Process` with `ArgumentList` and a cleared environment, the way the generator will start it; times are wall times of the whole process, so they include a cold start of about 330 ms.
+
+**Confirmed argument list** (one element per argument; the single quotes belong to the filter syntax and are passed as they are, no shell is involved):
+
+```
+-nostdin -hide_banner -loglevel error -protocol_whitelist file -ss <offset> -f <demuxer> -i <path>
+-frames:v 1 -an -sn -dn
+-vf scale=w='min(1280,iw)':h='min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2
+-f image2pipe -c:v png pipe:1
+```
+
+- **Demuxers (`-f`)**: MP4 `mov` (the demuxer is named `mov,mp4,m4a,3gp,3g2,mj2`; `mov` and `mp4` both work), WebM `matroska` (named `matroska,webm`; `matroska` and `webm` both work, VP8 and VP9 alike). Forcing the wrong one fails with exit code non-zero and no output (WebM as `mov`: "moov atom not found"; MP4 as `matroska`: "EBML header parsing failed"). The template uses `mov` for `video/mp4` and `matroska` for `video/webm`.
+- **`-ss`**: accepts seconds (`1`, `0.5`) and `hh:mm:ss[.f]`; the generator passes invariant-culture seconds. Before `-i`, `-ss` is a keyframe seek: on a 90 s 1280x720 MP4 (59 MB) it took 340 to 470 ms at offsets 1, 45 and 85 s, with the index at the end as with it at the start, whereas `-ss` after `-i` grew with the offset (360 to 430 ms at 1 s, 570 to 660 ms at 45 s, 760 to 880 ms at 85 s; three runs each). The design's seek before the input is confirmed.
+- **Scale filter**: the expression above keeps both sides at most 1280, never upscales, keeps the aspect ratio and makes both sides even. 3840x2160 gives 1280x720 (177,994 bytes), 2160x3840 gives 720x1280, 3000x1002 gives 1280x428, 2000x500 gives 1280x320, a 160x90 source stays 160x90 (14,649 bytes). The same expression gives 1280x720 for the 4K source on Linux. A comma inside the filter needs the single quotes (or a backslash); a bare `min(1280,iw)` would split the filter chain.
+- **PNG on standard output**: `-f image2pipe -c:v png pipe:1` gives one clean PNG (starts with `89 50 4E 47 0D 0A 1A 0A`, ends with the `IEND` chunk, decodes at the expected size) on Windows and Linux; `image2` and `apng` were not needed. A 640x360 frame is 47 to 62 KB; the 4K source scaled to 1280x720 is about 178 KB, so the default `MaxFrameBytes` of 16 MiB is far above a normal frame. The PNG bytes differ between Windows and Linux builds (61,581 against 59,799 for the same fixture), so tests must not compare bytes.
+- **Exit codes and empty output**: success is exit code 0 with a PNG. A clip shorter than the offset (0.5 s at offset 1, or a 3 s clip at offset 3 or 5) gives **exit code 0 and zero bytes**, and the retry at offset 0 then gives a frame (58,988 bytes), so the retry is needed. A truncated MP4 whose index is present but whose frame at the offset is damaged also gives exit code 0 and zero bytes. A file that is not a video (empty, random bytes, an MP4 cut before its index) gives a non-zero exit code and no output: `-1094995529` as .NET sees it on Windows (that is 0xBEBBB1B7), `183` on Linux; a missing file `-2` on Windows and `254` on Linux. The generator treats any non-zero exit code as a failure and exit code 0 with no PNG as "no frame" (retry once at offset 0, then no poster). A video that also has an audio track gives the same frame.
+- **Forced demuxer against the playlist tricks** (fixtures: text files, with and without a `.mp4` extension, that point at a valid local MPEG-TS file, or at `http://127.0.0.1:9/`, which is unroutable, so no request left the machine): with `-f mov` or `-f matroska` every one of them **fails** (non-zero exit, no output, "moov atom not found" / "EBML header parsing failed"), with and without `-protocol_whitelist file`, on Windows and Linux. Without the forced demuxer: an `ffconcat` text file (`ffconcat version 1.0` / `file target.ts`, a relative name, which its default safe mode allows) is probed by content and **works under any name, including none**: ffmpeg returned a frame of the other local file, with or without `-protocol_whitelist file` (so a hostile upload could put the frame of a neighbouring blob, which lives in the same month folder, into its own thumbnail). An HLS playlist (`#EXTM3U` with `#EXT-X-TARGETDURATION`, `#EXT-X-MEDIA-SEQUENCE`, `#EXTINF`) named `.m3u8` is also read as a playlist and returned a frame of the local target; ffmpeg 9.1 does not probe an HLS playlist whose file name has another extension or none ("Not detecting m3u8/hls with non standard extension and non standard mime type"), and storage keys have no extension, so only the concat route is open in production on this version (older ffmpeg builds were not tested). The plain two-line playlist (`#EXTM3U`, `#EXTINF`, entry) the plan sketched is not an HLS playlist for ffmpeg at all. For the `http://` entry: with the playlist read as HLS, ffmpeg refuses it with "Protocol 'http' not on whitelist 'file'!" with `-protocol_whitelist file`, and also without the option, because ffmpeg 9.1 already sets the default whitelist `file,crypto,data` when the input is a local file; with `-protocol_whitelist file,http,tcp` it does try to connect (positive control against 127.0.0.1:9). So the forced demuxer is the control that matters, and the explicit whitelist is defence in depth that keeps the rule independent of the build's default. (For the Windows fixtures an entry must be written `file:C:/path`; `file:///C:/path` does not open on Windows.)
+- **Empty environment**: the Windows `ffmpeg.exe` starts and works with a completely empty environment (`ProcessStartInfo` environment cleared: no `SystemRoot`, no `PATH`, no `TEMP`; checked that the variables are really absent in the child); every Windows measurement above was made that way. No variable is needed, so the generator clears the environment and adds nothing back. The paths with spaces and non-ASCII characters (`...\Lee Jia Le é\vidéo 1.mp4`) work as one argument.
+- **Static Linux binary in the chiseled image**: the 150,430,784-byte static `ffmpeg` of `mwader/static-ffmpeg` (copied out with `docker create` and `docker cp`) runs in `aspnet:10.0-noble-chiseled-extra` as `--user 1654` with `--entrypoint` set to the bind-mounted binary (the image has no shell) and `--network none`: `-version` exits 0, and every case above behaved as on Windows (MP4 and WebM frames, a 4K source scaled to 1280x720, the short clip giving exit code 0 and no bytes, the playlist and concat tricks failing when the demuxer is forced and working when it is not). The image's environment holds only `PATH` and the .NET variables; a fully empty environment was not tried on Linux (no `env` in the image), the static binary does not read any. The binary is GPL (built with `--enable-gpl --enable-version3`), a fact for the licence note in the docs.
 
 ## Configuration (`Files:Video:*`, in the host's appsettings, off by default)
 
@@ -74,11 +96,11 @@ The input is an untrusted upload and ffmpeg is a large native program. Mitigatio
 - No new switch. The fake-ffmpeg helper project and its tests are excluded under the existing `(!files)` modifier of `template.json`; shared docs that name the feature sit on marked lines.
 - Compatibility: additive; new config keys off by default; no API or database change; ships as a `feat(files)` minor release.
 
-## Open points, settled in the plan's first task
+## Open points
 
-- The exact ffmpeg flags and the scale filter, measured on a real ffmpeg on Windows and in a Linux container; that `-ss` before the input is fast for MP4 files whose index is at the end; that a too-short video gives exit code 0 with no frame (so the retry is needed).
-- That a static ffmpeg binary runs as the chiseled image's non-root user.
-- How the helper project is built and located by the tests on Windows and Linux (the apphost for the RID).
+- Settled (see "Measured"): the exact ffmpeg flags and the scale filter; `-ss` before the input is fast for MP4 files whose index is at the end; a too-short video gives exit code 0 with no frame, so the retry is needed.
+- Settled (see "Measured"): a static ffmpeg binary runs as the chiseled image's non-root user.
+- Open, settled in the plan's second task: how the helper project is built and located by the tests on Windows and Linux (the apphost for the RID).
 
 ## Out of scope
 
