@@ -8,7 +8,7 @@ namespace TemplateName.ArchitectureTests;
 /// </summary>
 public sealed class OpenApiCompatibilityTests : IDisposable
 {
-    //#if (notifications && includeSample)
+    //#if (notifications && includeSample && files)
     private const string Snapshot = "tests/TemplateName.IntegrationTests/Documentation/OpenApiSnapshotTests.OpenApi_document_matches_snapshot.verified.json";
 
     //#endif
@@ -341,7 +341,7 @@ public sealed class OpenApiCompatibilityTests : IDisposable
         report.Compatible.ShouldBeEmpty();
     }
 
-    //#if (notifications && includeSample)
+    //#if (notifications && includeSample && files)
     /// <summary>The committed snapshot, so the classifier is proven quiet on the document the host really emits.</summary>
     [Fact]
     public void Identical_documents_have_no_changes()

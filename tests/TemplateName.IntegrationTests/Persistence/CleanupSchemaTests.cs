@@ -22,6 +22,9 @@ public sealed class CleanupSchemaTests(IntegrationTestWebAppFactory factory)
         //#if (includeSample)
         { "sample.OutboxMessages", "ProcessedAt", true },
         //#endif
+        //#if (files)
+        { "files.OutboxMessages", "ProcessedAt", true },
+        //#endif
         //#if (notifications)
         { "notify.InboxMessages", "ProcessedAt", false },
         //#endif

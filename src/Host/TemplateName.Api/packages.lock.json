@@ -523,6 +523,16 @@
           "Serilog": "4.2.0"
         }
       },
+      "SkiaSharp.NativeAssets.macOS": {
+        "type": "Transitive",
+        "resolved": "4.159.0",
+        "contentHash": "s3n/xJPxbEFISW9bd+MJFtzpMxuKkF5LLEeFPQndhaC3m2FmAAJ9mvmpPBecCdzQc/r9GOv1eYgwSkd41vimVw=="
+      },
+      "SkiaSharp.NativeAssets.Win32": {
+        "type": "Transitive",
+        "resolved": "4.159.0",
+        "contentHash": "CaXGpYyLv7z3NDnZXmT2p+NeDJXFhjmcunNH9Q0rYS98iRYF2cNNK44YoF63oVYarFSNJzIPE+IyobGHG3TzsA=="
+      },
       "System.ClientModel": {
         "type": "Transitive",
         "resolved": "1.8.0",
@@ -636,7 +646,7 @@
           "FluentValidation": "[12.2.0, )",
           "FluentValidation.DependencyInjectionExtensions": "[12.2.0, )",
           "Scrutor": "[7.0.0, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )"
+          "TemplateName.SharedKernel": "[1.0.1, )"
         }
       },
       "templatename.infrastructure.common": {
@@ -647,17 +657,17 @@
           "Microsoft.Extensions.Caching.Hybrid": "[10.11.1, )",
           "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore": "[10.0.15, )",
           "Microsoft.Extensions.Http.Resilience": "[10.11.1, )",
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )"
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )"
         }
       },
       "templatename.modules.audit": {
         "type": "Project",
         "dependencies": {
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Infrastructure.Common": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )",
-          "TemplateName.Web.Common": "[1.0.0-rc.9, )"
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )",
+          "TemplateName.Web.Common": "[1.0.1, )"
         }
       },
       "templatename.modules.auth": {
@@ -667,18 +677,36 @@
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[10.0.15, )",
           "Microsoft.Extensions.Caching.Hybrid": "[10.11.1, )",
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Infrastructure.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Modules.Auth.Contracts": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )",
-          "TemplateName.Web.Common": "[1.0.0-rc.9, )",
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.Modules.Auth.Contracts": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )",
+          "TemplateName.Web.Common": "[1.0.1, )",
           "libphonenumber-csharp": "[9.0.44, )"
         }
       },
       "templatename.modules.auth.contracts": {
         "type": "Project",
         "dependencies": {
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )"
+          "TemplateName.SharedKernel": "[1.0.1, )"
+        }
+      },
+      "templatename.modules.files": {
+        "type": "Project",
+        "dependencies": {
+          "SkiaSharp": "[4.159.0, )",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )",
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.Modules.Files.Contracts": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )",
+          "TemplateName.Web.Common": "[1.0.1, )"
+        }
+      },
+      "templatename.modules.files.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "TemplateName.SharedKernel": "[1.0.1, )"
         }
       },
       "templatename.modules.notifications": {
@@ -688,20 +716,20 @@
           "MailKit": "[5.0.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
           "Scriban": "[7.6.1, )",
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Infrastructure.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Modules.Auth.Contracts": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )",
-          "TemplateName.Web.Common": "[1.0.0-rc.9, )"
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.Modules.Auth.Contracts": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )",
+          "TemplateName.Web.Common": "[1.0.1, )"
         }
       },
       "templatename.modules.sample": {
         "type": "Project",
         "dependencies": {
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Infrastructure.Common": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )",
-          "TemplateName.Web.Common": "[1.0.0-rc.9, )"
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )",
+          "TemplateName.Web.Common": "[1.0.1, )"
         }
       },
       "templatename.platform.redis": {
@@ -710,10 +738,10 @@
           "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.15, )",
           "Microsoft.Extensions.Caching.StackExchangeRedis": "[10.0.15, )",
           "StackExchange.Redis": "[3.4.35, )",
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.Infrastructure.Common": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )",
-          "TemplateName.Web.Common": "[1.0.0-rc.9, )"
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.Infrastructure.Common": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )",
+          "TemplateName.Web.Common": "[1.0.1, )"
         }
       },
       "templatename.sharedkernel": {
@@ -733,8 +761,8 @@
           "Serilog.AspNetCore": "[10.0.0, )",
           "Serilog.Formatting.Compact": "[3.0.0, )",
           "Serilog.Sinks.OpenTelemetry": "[4.3.0, )",
-          "TemplateName.Application.Common": "[1.0.0-rc.9, )",
-          "TemplateName.SharedKernel": "[1.0.0-rc.9, )"
+          "TemplateName.Application.Common": "[1.0.1, )",
+          "TemplateName.SharedKernel": "[1.0.1, )"
         }
       },
       "Dapper": {
@@ -969,6 +997,22 @@
           "Grpc.Net.Client": "2.71.0",
           "Serilog": "4.2.0"
         }
+      },
+      "SkiaSharp": {
+        "type": "CentralTransitive",
+        "requested": "[4.159.0, )",
+        "resolved": "4.159.0",
+        "contentHash": "8vtRQYuOVdK9PzZ4R9bdyc9JCDclakO1JmMMSR90ODDaLnPRd1+7R3nAjCNWMIBJfsmPZ9hJNK356o3TETE6RQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Win32": "4.159.0",
+          "SkiaSharp.NativeAssets.macOS": "4.159.0"
+        }
+      },
+      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
+        "type": "CentralTransitive",
+        "requested": "[4.159.0, )",
+        "resolved": "4.159.0",
+        "contentHash": "TNJ8884ReQvhX9AYsCOLcxRfxBBLjKvHeCZk45yyudADP4yNZ3eEyAktjcDc4jZU2inb8YLxfXRqInm3bCNo7g=="
       },
       "StackExchange.Redis": {
         "type": "CentralTransitive",

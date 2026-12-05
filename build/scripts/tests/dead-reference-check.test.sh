@@ -54,12 +54,12 @@ assert_contains() {
   fi
 }
 
-# run_check <notifications> <includeSample> <caching>: runs the script on the current tree; sets out, err and status.
+# run_check <notifications> <includeSample> <caching> [files, default true]: runs the script on the current tree; sets out, err and status.
 run_check() {
   local errfile
   errfile="$(mktemp)"
   status=0
-  out="$(bash "$check" "$tree" "$1" "$2" "$3" 2> "$errfile")" || status=$?
+  out="$(bash "$check" "$tree" "$1" "$2" "$3" "${4:-true}" 2> "$errfile")" || status=$?
   err="$(cat "$errfile")"
   rm -f "$errfile"
 }
@@ -69,7 +69,9 @@ everything() {
   printf '%s\n' 'Modules.Notifications' 'Mailpit' 'mailpit' 'notify the user' 'notifications.delivery.view' '/api/v1/notifications' \
     'notifications-hub-tickets' 'Factory.EmailSender' 'the delivery worker' \
     'Modules.Sample' 'SampleModule' 'SampleDbContext' 'SampleError' 'modules/sample' 'Sample module' 'LeaveRequest' 'leave request' \
-    'Platform.Redis' 'PlatformRedis' 'platform-redis' 'StackExchange.Redis' 'Valkey' 'valkey'
+    'Platform.Redis' 'PlatformRedis' 'platform-redis' 'StackExchange.Redis' 'Valkey' 'valkey' \
+    'Modules.Files' 'FilesModule' 'FilesDbContext' 'FilesError' 'the Files module' 'docs/modules/files.md' '/api/v1/files' \
+    'files.files.view' 'files.not_found' 'files.FileObjects'
 }
 
 case_all_switches_on() {
@@ -374,6 +376,67 @@ case_commit_scopes() {
   assert_eq "1" "$status" "commit_scopes: the scope on any other page"
 }
 
+case_files_removed() {
+  make_tree
+  put docs/modules/auth.md 'See [Files](files.md) and docs/modules/files.md for uploads.'
+  run_check true true redis false
+  assert_eq "1" "$status" "files_removed: a docs page names the Files module without a marker"
+  assert_contains "docs/modules/auth.md:1" "$out" "files_removed: names file and line"
+  run_check true true redis true
+  assert_eq "0" "$status" "files_removed: the same page is clean while Files is kept"
+  make_tree
+  put docs/modules/auth.md 'The Files module was left out: --files false'
+  run_check true true redis false
+  assert_eq "0" "$status" "files_removed: a line that quotes the switch is allowed"
+  make_tree
+  put docs/adr/0044-file-storage-module.md 'Modules.Files'
+  run_check true true redis false
+  assert_eq "0" "$status" "files_removed: a decision record keeps the history"
+}
+
+case_files_other_patterns() {
+  local p
+  for p in 'Modules.Files' 'FilesModule' 'FilesDbContext' 'FilesError' 'the Files module' 'modules/files' 'src/Modules/Files' '/api/v1/files' \
+    'await SignInAsync("files.files.view");' '{ "files.FileObjects", "ProcessedAt", true },' "WHERE TABLE_SCHEMA = 'files'" 'schemas.ShouldContain("files");' \
+    'Error.NotFound("files.not_found")' 'var key = "files.files.delete";'; do
+    make_tree
+    put src/A.cs "$p"
+    run_check true true redis false
+    assert_eq "1" "$status" "files_other_patterns: '$p'"
+  done
+  local q
+  for q in 'var missing = files.Where(file => !File.Exists(file)).ToList();' 'the files of the project' 'copy the files.' 'the list of files in a folder' 'a profiles module' 'docs/modules/auth.md'; do
+    make_tree
+    put src/A.cs "$q"
+    run_check true true redis false
+    assert_eq "0" "$status" "files_other_patterns: '$q' is not the module"
+  done
+}
+
+case_files_commit_scope() {
+  local p q bt='`'
+  for p in 'OPTIONAL_SCOPES="$OPTIONAL_SCOPES|files"' 'ALLOWED_SCOPES="web|files|auth"' "| Files module | ${bt}files${bt} |" \
+    "| ${bt}feat(files): add a thing${bt} | x |"; do
+    make_tree
+    put CONTRIBUTING.md "$p"
+    run_check true true redis false
+    assert_eq "1" "$status" "files_commit_scope: '$p'"
+    run_check true true redis true
+    assert_eq "0" "$status" "files_commit_scope: files kept: '$p'"
+  done
+}
+
+case_files_checked_independently() {
+  make_tree
+  put src/A.cs 'Modules.Files'
+  run_check false false memory true
+  assert_eq "0" "$status" "files_checked_independently: other switches off, Files kept"
+  make_tree
+  put src/A.cs 'Modules.Sample'
+  run_check true true redis false
+  assert_eq "0" "$status" "files_checked_independently: Files off does not check the Sample patterns"
+}
+
 case_each_part_checked_only_when_removed() {
   make_tree
   put src/A.cs "$(everything)"
@@ -402,16 +465,21 @@ case_usage_errors() {
   bash "$check" "$tree" true true > /dev/null 2>&1 || rc=$?
   assert_eq "2" "$rc" "usage_errors: three arguments"
   rc=0
-  bash "$check" "$tree" true true redis extra > /dev/null 2>&1 || rc=$?
-  assert_eq "2" "$rc" "usage_errors: five arguments"
+  bash "$check" "$tree" true true redis > /dev/null 2>&1 || rc=$?
+  assert_eq "2" "$rc" "usage_errors: four arguments (files is required)"
+  rc=0
+  bash "$check" "$tree" true true redis true extra > /dev/null 2>&1 || rc=$?
+  assert_eq "2" "$rc" "usage_errors: six arguments"
   run_check maybe true redis
   assert_eq "2" "$status" "usage_errors: notifications=maybe"
   run_check true maybe redis
   assert_eq "2" "$status" "usage_errors: includeSample=maybe"
   run_check true true valkey
   assert_eq "2" "$status" "usage_errors: caching=valkey"
+  run_check true true redis maybe
+  assert_eq "2" "$status" "usage_errors: files=maybe"
   rc=0
-  bash "$check" "$tree/missing" true true redis > /dev/null 2>&1 || rc=$?
+  bash "$check" "$tree/missing" true true redis true > /dev/null 2>&1 || rc=$?
   assert_eq "2" "$rc" "usage_errors: directory missing"
 }
 
@@ -453,6 +521,7 @@ cases=(
   case_all_switches_on case_notifications_removed_hit case_notifications_other_patterns case_hit_line_number
   case_ignored_paths case_flag_text_line_allowed case_redis_allowlist case_redis_other_patterns
   case_notifications_allowlist case_notifications_kept_names case_notifications_schema case_notifications_email_transport_and_worker case_sample_removed case_sample_other_patterns case_sample_allowlist case_sample_schema case_commit_scopes
+  case_files_removed case_files_other_patterns case_files_commit_scope case_files_checked_independently
   case_each_part_checked_only_when_removed case_caching_redis_never_checked case_usage_errors case_grep_error
 )
 for index in "${!cases[@]}"; do

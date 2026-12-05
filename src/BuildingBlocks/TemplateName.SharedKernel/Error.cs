@@ -30,4 +30,8 @@ public record Error(string Code, string Message, ErrorType Type)
     public static Error Unavailable(string code, string message) => new(code, message, ErrorType.Unavailable);
 
     public static Error PreconditionFailed(string code, string message) => new(code, message, ErrorType.PreconditionFailed);
+
+    public static Error PayloadTooLarge(string code, string message) => new(code, message, ErrorType.PayloadTooLarge);
+
+    public static Error UnsupportedMediaType(string code, string message) => new(code, message, ErrorType.UnsupportedMediaType);
 }

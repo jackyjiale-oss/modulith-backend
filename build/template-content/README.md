@@ -72,21 +72,25 @@ live in the memory of one instance, and nothing needs Redis. To share them acros
 <!--#if (includeSample)-->
 | Sample (leave requests) | [`docs/modules/sample.md`](docs/modules/sample.md) |
 <!--#endif-->
+<!--#if (files)-->
+| Files (streamed uploads of images, documents and video checked by content, image clean-up and thumbnails, private downloads, `IFileDirectory` for attaching a file from another module) | [`docs/modules/files.md`](docs/modules/files.md) |
+<!--#endif-->
 
 A new module gets its own page, copied from [`docs/modules/_template.md`](docs/modules/_template.md); the recipe "Adding a module" below creates it with the module.
 
 ## Switches
 
-Three switches choose the parts of the template when a project is generated. Each is on by default, so `dotnet new modulith-backend -n Acme.Hr` generates everything. To leave parts out, pass any of them:
+Four switches choose the parts of the template when a project is generated. Each is on by default, so `dotnet new modulith-backend -n Acme.Hr` generates everything. To leave parts out, pass any of them:
 
 ```bash
-dotnet new modulith-backend -n Acme.Hr --notifications false --includeSample false --caching memory
+dotnet new modulith-backend -n Acme.Hr --notifications false --includeSample false --caching memory --files false
 ```
 
 | Switch | What it removes |
 |---|---|
 | `--notifications false` | the Notifications module (`src/Modules/Notifications`), its tests, its page, its SignalR hub and the Mailpit service of `docker-compose.yml` |
 | `--includeSample false` | the Sample module (`src/Modules/Sample`), its tests, its page, and the tests that run through it |
+| `--files false` | the Files module (`src/Modules/Files`), its tests, its page, its ADR, the host's `web.config` (an IIS request limit for the upload route), the storage folder of the Docker image and the SkiaSharp packages |
 | `--caching memory` | `Platform.Redis` (the optional Redis project), its tests, its page, the Valkey service of `docker-compose.yml`, the `Caching:Redis` settings and the Redis packages (`StackExchange.Redis`, `Microsoft.Extensions.Caching.StackExchangeRedis`, `Microsoft.AspNetCore.SignalR.StackExchangeRedis`) |
 
 `--caching memory` does not change the runtime default: `Caching:Provider` is `memory` either way. A project generated with `--caching memory` that sets `Caching:Provider` to `redis` refuses to start, and the message names `AddPlatformRedis`.
@@ -98,9 +102,9 @@ Tests that need a removed part are removed with it; nothing is rewritten to stan
 - With `--notifications false`, the integration tests that read a token from the recorded email (the confirmation and password-reset flows) are gone.
 - With `--includeSample false`, the project has no integration test of the idempotency middleware, of `ErrorMessageLocalizer`, of the localization of validation errors by `Accept-Language`, or of the HTTP audit-trail route with its trace id: all of them ran through Sample.
 - With `--caching memory`, the Redis integration tests and the Platform unit tests (limiter, health check, backplane, resilient cache) are gone.
-- With `--notifications false` or `--includeSample false`, the OpenAPI snapshot (`OpenApiSnapshotTests` and its `verified.json`) is not generated, because one file lists every route. The breaking-change gate of [`docs/api-compatibility.md`](docs/api-compatibility.md) then has no baseline and only warns.
+- With a module switched off (`--notifications false`, `--includeSample false` or `--files false`), the OpenAPI snapshot (`OpenApiSnapshotTests` and its `verified.json`) is not generated, because one file lists every route. The breaking-change gate of [`docs/api-compatibility.md`](docs/api-compatibility.md) then has no baseline and only warns.
 
-A project generated with any of `--notifications false`, `--includeSample false` or `--caching memory` has no `packages.lock.json` in the host project and the three test projects, because their contents depend on the switches. Run `dotnet restore` once after generating, then commit the four lock files; until then CI's `dotnet restore --locked-mode` fails on the missing lock files, and the Docker build fails before its restore, at the `COPY` of the API's `packages.lock.json`.
+A project generated with any of `--notifications false`, `--includeSample false`, `--caching memory` or `--files false` has no `packages.lock.json` in the host project and the three test projects, because their contents depend on the switches. Run `dotnet restore` once after generating, then commit the four lock files; until then CI's `dotnet restore --locked-mode` fails on the missing lock files, and the Docker build fails before its restore, at the `COPY` of the API's `packages.lock.json`.
 
 The template's own checks of these projects come close to their CI: for each combination it generates the project, builds it, runs its tests with coverage and holds them to the 80 % line gate, checks the formatting (`dotnet format`) and the dependency licences. It does not build the Docker image of a combination, and `dotnet restore --locked-mode` cannot catch dependency drift in the four lock files that the first restore writes, so watch the first push of such a project for those two.
 

@@ -20,6 +20,9 @@ OPTIONAL_SCOPES="$OPTIONAL_SCOPES|sample"
 #if (notifications)
 OPTIONAL_SCOPES="$OPTIONAL_SCOPES|notifications"
 #endif
+#if (files)
+OPTIONAL_SCOPES="$OPTIONAL_SCOPES|files"
+#endif
 ALLOWED_SCOPES="shared-kernel|application|infrastructure|web|host|persistence|outbox|idempotency|observability|security|i18n|architecture|auth|platform|audit|ci|deps|template|docker|adr|release$OPTIONAL_SCOPES"
 MAX_HEADER_LENGTH=72
 

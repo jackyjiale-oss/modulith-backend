@@ -26,6 +26,12 @@
   <Folder Name="/src/Modules/Audit/">
     <Project Path="src/Modules/Audit/TemplateName.Modules.Audit/TemplateName.Modules.Audit.csproj" />
   </Folder>
+  <!--#if (files)-->
+  <Folder Name="/src/Modules/Files/">
+    <Project Path="src/Modules/Files/TemplateName.Modules.Files/TemplateName.Modules.Files.csproj" />
+    <Project Path="src/Modules/Files/TemplateName.Modules.Files.Contracts/TemplateName.Modules.Files.Contracts.csproj" />
+  </Folder>
+  <!--#endif-->
   <!-- modulith:modules -->
   <Folder Name="/src/Host/">
     <Project Path="src/Host/TemplateName.Api/TemplateName.Api.csproj" />

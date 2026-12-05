@@ -2,7 +2,7 @@
 
 # Integration events
 
-Rows: 14
+Rows: 15
 
 | event | publisher | handlers |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ Rows: 14
 | EntityChangesRecordedIntegrationEvent | Infrastructure.Common (src/BuildingBlocks/TemplateName.Infrastructure.Common/Auditing/EntityChangesRecordedDomainEventHandler.cs) | Audit (src/Modules/Audit/TemplateName.Modules.Audit/Application/Trails/Record/EntityChangesRecordedIntegrationEventHandler.cs) |
 | ExternalLoginLinkedIntegrationEvent | Auth (src/Modules/Auth/TemplateName.Modules.Auth/Application/IntegrationEvents/PublishExternalLoginLinkedDomainEventHandler.cs) | Notifications (src/Modules/Notifications/TemplateName.Modules.Notifications/Application/AuthEvents/ExternalLoginLinkedIntegrationEventHandler.cs) |
 | ExternalLoginUnlinkedIntegrationEvent | Auth (src/Modules/Auth/TemplateName.Modules.Auth/Application/IntegrationEvents/PublishExternalLoginUnlinkedDomainEventHandler.cs) | Notifications (src/Modules/Notifications/TemplateName.Modules.Notifications/Application/AuthEvents/ExternalLoginUnlinkedIntegrationEventHandler.cs) |
+| FileDeletedIntegrationEvent | Files (src/Modules/Files/TemplateName.Modules.Files/Application/Files/Delete/FileDeletedDomainEventHandler.cs) | - |
 | MfaChangedIntegrationEvent | Auth (src/Modules/Auth/TemplateName.Modules.Auth/Application/IntegrationEvents/PublishMfaChangedDomainEventHandler.cs) | Notifications (src/Modules/Notifications/TemplateName.Modules.Notifications/Application/AuthEvents/MfaChangedIntegrationEventHandler.cs) |
 | NewDeviceSignedInIntegrationEvent | Auth (src/Modules/Auth/TemplateName.Modules.Auth/Application/IntegrationEvents/PublishNewDeviceSignedInDomainEventHandler.cs) | Notifications (src/Modules/Notifications/TemplateName.Modules.Notifications/Application/AuthEvents/NewDeviceSignedInIntegrationEventHandler.cs) |
 | PasswordChangedIntegrationEvent | Auth (src/Modules/Auth/TemplateName.Modules.Auth/Application/IntegrationEvents/PublishPasswordChangedDomainEventHandler.cs) | Notifications (src/Modules/Notifications/TemplateName.Modules.Notifications/Application/AuthEvents/PasswordChangedIntegrationEventHandler.cs) |

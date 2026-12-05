@@ -17,6 +17,10 @@
     <ProjectReference Include="..\..\src\Modules\Sample\TemplateName.Modules.Sample\TemplateName.Modules.Sample.csproj" />
     <!--#endif-->
     <ProjectReference Include="..\..\src\Modules\Audit\TemplateName.Modules.Audit\TemplateName.Modules.Audit.csproj" />
+    <!--#if (files)-->
+    <ProjectReference Include="..\..\src\Modules\Files\TemplateName.Modules.Files\TemplateName.Modules.Files.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Files\TemplateName.Modules.Files.Contracts\TemplateName.Modules.Files.Contracts.csproj" />
+    <!--#endif-->
     <!-- modulith:module-references -->
     <ProjectReference Include="..\..\src\Host\TemplateName.Api\TemplateName.Api.csproj" />
   </ItemGroup>

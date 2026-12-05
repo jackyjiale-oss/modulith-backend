@@ -8,6 +8,10 @@
 # Valkey (BSD-3, Redis protocol; ADR 0027) starts only with its profile: `docker compose --profile redis up -d`, then run the API with
 # Caching__Provider=redis and ConnectionStrings__Redis=localhost:6379. It has no password, so it is published on loopback only.
 #endif
+#if (files)
+# The API is not a service here: `dotnet run` (Development) keeps uploaded files in a temp folder it creates. A Compose file that runs the
+# API image gives it a named volume at /data/files and Files__Local__RootPath=/data/files (docs/deployment/docker.md, "File storage").
+#endif
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest

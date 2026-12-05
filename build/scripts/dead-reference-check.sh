@@ -2,7 +2,7 @@
 # Fails when a generated project still names a part that a template switch removed (template switches design).
 # Run it on the output of "dotnet new" with the same switch values that produced the tree; it checks only the parts that were removed.
 #
-# Usage: bash build/scripts/dead-reference-check.sh <generated-dir> <notifications: true|false> <includeSample: true|false> <caching: redis|memory>
+# Usage: bash build/scripts/dead-reference-check.sh <generated-dir> <notifications: true|false> <includeSample: true|false> <caching: redis|memory> <files: true|false>
 # Output: one "path:line: text" per hit on stdout, paths relative to <generated-dir>.
 # Exit: 0 clean, 1 at least one hit, 2 usage error.
 #
@@ -12,16 +12,18 @@ set -euo pipefail
 
 fail() { echo "dead-reference-check: $*" >&2; exit 2; }
 
-(( $# == 4 )) || fail "usage: dead-reference-check.sh <generated-dir> <notifications: true|false> <includeSample: true|false> <caching: redis|memory>"
+(( $# == 5 )) || fail "usage: dead-reference-check.sh <generated-dir> <notifications: true|false> <includeSample: true|false> <caching: redis|memory> <files: true|false>"
 dir="$1"
 notifications="$2"
 include_sample="$3"
 caching="$4"
+files="$5"
 
 [[ -d "$dir" ]] || fail "not a directory: $dir"
 case "$notifications" in true | false) ;; *) fail "notifications must be 'true' or 'false', got '$notifications'" ;; esac
 case "$include_sample" in true | false) ;; *) fail "includeSample must be 'true' or 'false', got '$include_sample'" ;; esac
 case "$caching" in redis | memory) ;; *) fail "caching must be 'redis' or 'memory', got '$caching'" ;; esac
+case "$files" in true | false) ;; *) fail "files must be 'true' or 'false', got '$files'" ;; esac
 
 cd "$dir"
 hits=0
@@ -128,6 +130,17 @@ if [[ "$caching" == "memory" ]]; then
     '^tests/[^/]+\.IntegrationTests/Caching/CachingProviderWithoutRedisTests\.cs$'
   )
   scan 'Platform\.Redis|PlatformRedis|platform-redis|StackExchange|[Vv]alkey' '--caching memory' "${allow[@]}"
+fi
+
+if [[ "$files" == "false" ]]; then
+  # The module's names (its projects, module class, DbContext and error type), its page and folder (modules/files, Modules/Files) and
+  # its routes (/api/v1/files). In lower case: its permission codes (files.files.view), its error codes (files.not_found, always with an
+  # underscore), its schema as a string and its tables (files.FileObjects). Not "files." followed by any letter: a variable called
+  # files (files.Where) is common code.
+  scan 'Modules\.Files|FilesModule|FilesDbContext|FilesError|Files module|[Mm]odules/[Ff]iles|/api/v1/files|\bfiles\.[a-z_]+\.[a-z_]+|\bfiles\.[a-z]+_[a-z_]+|\bfiles\.(FileObjects|OutboxMessages|InboxMessages)|"files"|'"'files'" '--files false'
+  # Its commit scope (see the scope of Notifications above): in the list of the commit-message check (a|files|b), as an example header
+  # (feat(files): ...) and in the scopes table of CONTRIBUTING.md (`files`).
+  scan '\|files(\||"|[[:space:]]|$)|\(files\)|`files`' '--files false'
 fi
 
 if (( hits > 0 )); then

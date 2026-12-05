@@ -2,10 +2,12 @@
 # Template smoke test: installs this repository as a `dotnet new` template, generates a project
 # from it, checks the generated files, then builds it and runs its unit and architecture tests.
 #
-# Usage: bash build/scripts/template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory]
+# Usage: bash build/scripts/template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory] [--files true|false]
 #                                             [--add-module NAME [--module-contracts]] [--from-package [PATH]]
 #                                             [--from-release VERSION] [--integration] [--gates] [--generate-only] [--output DIR]
-#   --notifications, --includeSample, --caching  the template switches, passed to `dotnet new` (defaults: true, true, redis).
+#   --notifications, --includeSample, --caching, --files  the template switches, passed to `dotnet new` (defaults: true, true, redis, true).
+#                   --files false cannot be combined with --from-release: a published package older than the Files module (the oldest
+#                   one the cross-version check generates from) has no such switch, so the script does not pass it there.
 #   --add-module NAME  after the restore and the path-length guard, add the module NAME to the generated project with the item template
 #                   (`dotnet new modulith-module -n NAME --prefix Acme.Smoke --allow-scripts yes`, from the same private hive); the
 #                   format check, build and tests then run on the result. NAME is PascalCase (for example Billing or LeaveManagement).
@@ -59,6 +61,7 @@ project_name="Acme.Smoke"
 notifications="true"
 include_sample="true"
 caching="redis"
+files="true"
 run_integration=false
 run_gates=false
 generate_only=false
@@ -71,18 +74,19 @@ release_version=""
 
 usage_error() {
   echo "template-smoke: $1" >&2
-  echo "usage: template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory] [--add-module NAME [--module-contracts]] [--from-package [PATH]] [--from-release VERSION] [--integration] [--gates] [--generate-only] [--output DIR]" >&2
+  echo "usage: template-smoke.sh [--notifications true|false] [--includeSample true|false] [--caching redis|memory] [--files true|false] [--add-module NAME [--module-contracts]] [--from-package [PATH]] [--from-release VERSION] [--integration] [--gates] [--generate-only] [--output DIR]" >&2
   exit 2
 }
 
 while (( $# > 0 )); do
   case "$1" in
-    --notifications | --includeSample | --caching | --output | --add-module | --from-release)
+    --notifications | --includeSample | --caching | --files | --output | --add-module | --from-release)
       (( $# >= 2 )) || usage_error "$1 needs a value"
       case "$1" in
         --notifications) notifications="$2" ;;
         --includeSample) include_sample="$2" ;;
         --caching) caching="$2" ;;
+        --files) files="$2" ;;
         --output) output_dir="$2" ;;
         --add-module) add_module="$2" ;;
         --from-release) release_version="$2" ;;
@@ -130,6 +134,11 @@ fi
 case "$notifications" in true | false) ;; *) usage_error "--notifications must be 'true' or 'false', got '$notifications'" ;; esac
 case "$include_sample" in true | false) ;; *) usage_error "--includeSample must be 'true' or 'false', got '$include_sample'" ;; esac
 case "$caching" in redis | memory) ;; *) usage_error "--caching must be 'redis' or 'memory', got '$caching'" ;; esac
+case "$files" in true | false) ;; *) usage_error "--files must be 'true' or 'false', got '$files'" ;; esac
+# The oldest release the cross-version check generates from has no files switch, so it cannot be turned off there.
+if [[ "$from_release" == "true" && "$files" != "true" ]]; then
+  usage_error "--files false cannot be combined with --from-release: a published release older than the Files module has no --files switch"
+fi
 # The project is generated after `cd "$repo_root"`, so a relative path would land inside the checkout.
 absolute_path='^(/|[A-Za-z]:[/\\])'
 if [[ -n "$output_dir" && ! "$output_dir" =~ $absolute_path ]]; then
@@ -144,7 +153,7 @@ if [[ -n "$package_path" ]]; then
   [[ -f "$package_path" ]] || usage_error "--from-package $package_path does not exist"
 fi
 all_on=true
-if [[ "$notifications" != "true" || "$include_sample" != "true" || "$caching" != "redis" ]]; then
+if [[ "$notifications" != "true" || "$include_sample" != "true" || "$caching" != "redis" || "$files" != "true" ]]; then
   all_on=false
 fi
 
@@ -217,9 +226,13 @@ else
   dotnet new install . --force --debug:custom-hive "$hive"
 fi
 
-step "Generating $project_name (notifications=$notifications, includeSample=$include_sample, caching=$caching) into $out"
+step "Generating $project_name (notifications=$notifications, includeSample=$include_sample, caching=$caching, files=$files) into $out"
+# A published release (--from-release) may predate the files switch, and the engine refuses an option it does not know; the switch
+# is then left out (it is true there, the only shape before it existed).
+files_option=(--files "$files")
+if [[ "$from_release" == "true" ]]; then files_option=(); fi
 dotnet new modulith-backend -n "$project_name" -o "$out" --debug:custom-hive "$hive" \
-  --notifications "$notifications" --includeSample "$include_sample" --caching "$caching"
+  --notifications "$notifications" --includeSample "$include_sample" --caching "$caching" "${files_option[@]}"
 
 # With --from-release the checks from here to the end of the --from-package comparison compare the project with the checkout (its
 # file list, its markers, its switch rules); they do not apply to an older release. package-smoke and the full smoke cover them.
@@ -519,6 +532,14 @@ expect_part "$include_sample" "includeSample=$include_sample" \
   "tests/$project_name.IntegrationTests/Sample" \
   "tests/$project_name.IntegrationTests/UpgradePath/Seeds/Sample" \
   docs/modules/sample.md
+expect_part "$files" "files=$files" \
+  src/Modules/Files \
+  "src/Host/$project_name.Api/web.config" \
+  "tests/$project_name.UnitTests/Files" \
+  "tests/$project_name.IntegrationTests/Files" \
+  "tests/$project_name.IntegrationTests/UpgradePath/Seeds/Files" \
+  docs/modules/files.md \
+  docs/adr/0044-file-storage-module.md
 redis_kept=true
 if [[ "$caching" == "memory" ]]; then redis_kept=false; fi
 expect_part "$redis_kept" "caching=$caching" \
@@ -529,13 +550,13 @@ expect_part "$redis_kept" "caching=$caching" \
   docs/adr/0027-optional-redis-through-one-project.md
 # The OpenAPI snapshot describes every endpoint of the default project; with a module removed it would be wrong, so it is not generated.
 snapshot_kept=false
-if [[ "$notifications" == "true" && "$include_sample" == "true" ]]; then snapshot_kept=true; fi
-expect_part "$snapshot_kept" "OpenAPI snapshot (notifications=$notifications, includeSample=$include_sample)" \
+if [[ "$notifications" == "true" && "$include_sample" == "true" && "$files" == "true" ]]; then snapshot_kept=true; fi
+expect_part "$snapshot_kept" "OpenAPI snapshot (notifications=$notifications, includeSample=$include_sample, files=$files)" \
   "tests/$project_name.IntegrationTests/Documentation/OpenApiSnapshotTests.OpenApi_document_matches_snapshot.verified.json"
 
 step "Checking that nothing refers to a part that was left out"
 dead_status=0
-dead_output="$(bash "$repo_root/build/scripts/dead-reference-check.sh" "$out" "$notifications" "$include_sample" "$caching")" || dead_status=$?
+dead_output="$(bash "$repo_root/build/scripts/dead-reference-check.sh" "$out" "$notifications" "$include_sample" "$caching" "$files")" || dead_status=$?
 if (( dead_status != 0 )); then
   fail "dead-reference-check.sh exited $dead_status; the generated project still refers to a removed part:"$'\n'"$dead_output"
 fi
@@ -572,7 +593,7 @@ if [[ "$from_package" == "true" ]]; then
     || { cat "$tmp/checkout-install.txt" >&2; fail "installing the checkout into the second hive failed"; }
   checkout_status=0
   dotnet new modulith-backend -n "$project_name" -o "$compare_out" --debug:custom-hive "$hive_checkout" \
-    --notifications "$notifications" --includeSample "$include_sample" --caching "$caching" > "$tmp/checkout-generate.txt" 2>&1 \
+    --notifications "$notifications" --includeSample "$include_sample" --caching "$caching" --files "$files" > "$tmp/checkout-generate.txt" 2>&1 \
     || checkout_status=$?
   if (( checkout_status != 0 )); then
     cat "$tmp/checkout-generate.txt" >&2
