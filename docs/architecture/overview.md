@@ -58,7 +58,7 @@ flowchart TD
     Notifications -. "reads Auth only via" .-> Contracts
     %%#endif
     %%#if (files)
-    Files -. "other modules only via" .-> Contracts
+    Files -. "offers its" .-> Contracts
     %%#endif
     Auth --> Web
     Auth --> Infra
@@ -163,9 +163,9 @@ Work that does not belong to a request runs in hosted services of the API proces
 - **The delivery worker** of the Notifications module sends emails and writes the in-app inbox ([Notifications](../modules/notifications.md#background-processing)).
 <!--#endif-->
 - **The recurring-job scheduler** (`RecurringJobBackgroundService`, ADR 0026) runs the jobs that `AddRecurringJob` registered, one instance at a time per job, and records each run in `platform.JobStates`. Today every job is a cleanup that deletes what has outlived its retention in bounded batches: the outbox and inbox of each context, `platform.IdempotencyKeys`, and the modules' own tables ([`infrastructure-common`](../building-blocks/infrastructure-common.md#cleanup-jobs), ADR 0028).
-<!--#if (files)-->
+  <!--#if (files)-->
   The Files module's `FilesCleanup` also deletes blobs from the storage root: those of purged rows, abandoned uploads and blobs no row owns ([Files: Retention](../modules/files.md#retention)).
-<!--#endif-->
+  <!--#endif-->
 
 State that is shared between instances is per instance by default: the permission cache and the rate-limit counters.
 <!--#if (notifications)-->
