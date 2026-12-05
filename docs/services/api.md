@@ -352,7 +352,7 @@ How long the Audit module keeps its audit trails before a cleanup job deletes th
 <!--#if (files)-->
 ### `Files`
 
-The Files module's storage and limits ([ADR 0044](../adr/0044-file-storage-module.md)). Validated on start: a missing or non-positive limit, an extension that is not bare and lower case, `svg`/`html` and their kin, an extension under two kinds, an unknown provider and a negative retention are refused and the host does not start. Outside Development and Testing the host also refuses to start when `Local:RootPath` is missing, relative, overlapping the content root or not writable (a probe creates and deletes a file).
+The Files module's storage and limits ([ADR 0044](../adr/0044-file-storage-module.md)). Validated on start: a missing or non-positive limit, an extension that is not bare and lower case, `svg`/`html` and their kin, an extension under two kinds, an unknown provider, a negative retention, a non-positive `Video` timeout or frame limit, a negative poster offset and a relative `Video:FfmpegPath` are refused and the host does not start. Outside Development and Testing the host also refuses to start when `Local:RootPath` is missing, relative, overlapping the content root or not writable (a probe creates and deletes a file).
 
 | Key | Default | Validation (on start) | Meaning |
 |---|---|---|---|
@@ -362,6 +362,10 @@ The Files module's storage and limits ([ADR 0044](../adr/0044-file-storage-modul
 | `Kinds:{Image\|Document\|Video}:MaxBytes` | `10485760` (10 MiB) / `26214400` (25 MiB) / `524288000` (500 MiB) | greater than zero | The largest accepted file of the kind. The largest of the three plus 1 MiB is the upload route's request body limit; on IIS, `maxAllowedContentLength` in the host's `web.config` must be at least that ([`iis.md`](../deployment/iis.md#request-size-limits)), and a proxy in front needs the same. |
 | `Images:MaxPixels` | `50000000` | greater than zero | The most pixels (width times height) an image may have. |
 | `Images:ThumbnailLongEdge` | `320` | greater than zero | The longer side of a generated thumbnail, in pixels. |
+| `Video:FfmpegPath` | empty (off) | empty, or a fully qualified path (no lookup through `PATH`); the program's existence is checked by the startup check, not here | Empty = off; otherwise an absolute path to an existing ffmpeg program; the template does not ship ffmpeg. |
+| `Video:Timeout` | `00:00:30` | greater than zero | How long one ffmpeg run may take before it is killed. Validated even while `Video:FfmpegPath` is empty. |
+| `Video:PosterOffset` | `00:00:01` | not negative | How far into the video the poster frame is taken; `00:00:00` takes the first frame. |
+| `Video:MaxFrameBytes` | `16777216` (16 MiB) | greater than zero | The most bytes ffmpeg may write as the poster frame; more is treated as a failed run. |
 | `MaxBytesPerUser` | `1073741824` (1 GiB) | greater than zero | The most bytes one user may keep in files that are not deleted. |
 | `Retention:Deleted` | `30.00:00:00` (30 days) | not negative | How long a deleted file is kept after its `DeletedAt` before the job `FilesCleanup` (daily) deletes its blob, its thumbnail and then its row; `00:00:00` turns that cleanup off. |
 | `Retention:Quarantined` | `30.00:00:00` (30 days) | not negative | The same for a quarantined file, counted from its quarantine (`UpdatedAt`, else `CreatedAt`). Neither key turns off the rest of `FilesCleanup`: abandoned temporary blobs, partial writes and final blobs no row owns are swept whatever they say ([Files module: Retention](../modules/files.md#retention)); `Jobs:FilesCleanup:Enabled = false` stops the whole job. |

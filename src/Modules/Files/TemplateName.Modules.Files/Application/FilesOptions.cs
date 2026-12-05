@@ -5,7 +5,7 @@ namespace TemplateName.Modules.Files.Application;
 
 /// <summary>
 /// The Files module's settings (section <c>Files</c>), validated when the host starts. The shipped <c>appsettings.json</c> carries every
-/// default except the storage root, which each environment sets (<see cref="Local"/>); a value missing from every source is refused
+/// default except the storage root, which each environment sets (<see cref="Local"/>), and the ffmpeg path, which is empty (video posters off) until an operator sets it; a value missing from every source is refused
 /// rather than guessed, because a silent default for a size limit or a retention is a decision nobody made.
 /// </summary>
 internal sealed class FilesOptions : IValidatableObject
@@ -29,6 +29,9 @@ internal sealed class FilesOptions : IValidatableObject
 
     /// <summary>Limits for image processing.</summary>
     public ImageOptions Images { get; set; } = new();
+
+    /// <summary>Poster frames for videos, made by an external ffmpeg program; off while <see cref="VideoOptions.FfmpegPath"/> is empty.</summary>
+    public VideoOptions Video { get; set; } = new();
 
     /// <summary>The most bytes one user may keep in files that are not deleted.</summary>
     public long MaxBytesPerUser { get; set; }
@@ -121,6 +124,28 @@ internal sealed class FilesOptions : IValidatableObject
             yield return Problem($"{nameof(Images)}:{nameof(ImageOptions.ThumbnailLongEdge)} must be greater than zero.", nameof(Images));
         }
 
+        if (Video.Timeout <= TimeSpan.Zero)
+        {
+            yield return Problem($"{nameof(Video)}:{nameof(VideoOptions.Timeout)} must be greater than zero.", nameof(Video));
+        }
+
+        if (Video.PosterOffset < TimeSpan.Zero)
+        {
+            yield return Problem($"{nameof(Video)}:{nameof(VideoOptions.PosterOffset)} may not be negative; use zero for the first frame.", nameof(Video));
+        }
+
+        if (Video.MaxFrameBytes <= 0)
+        {
+            yield return Problem($"{nameof(Video)}:{nameof(VideoOptions.MaxFrameBytes)} must be greater than zero.", nameof(Video));
+        }
+
+        if (Video.IsEnabled && !Path.IsPathFullyQualified(Video.FfmpegPath!.Trim()))
+        {
+            yield return Problem(
+                $"{nameof(Video)}:{nameof(VideoOptions.FfmpegPath)} must be an absolute path to the ffmpeg program (no lookup through PATH), or empty to turn video posters off.",
+                nameof(Video));
+        }
+
         if (MaxBytesPerUser <= 0)
         {
             yield return Problem($"{nameof(MaxBytesPerUser)} must be greater than zero.", nameof(MaxBytesPerUser));
@@ -174,6 +199,27 @@ internal sealed class ImageOptions
 
     /// <summary>The longer side of a generated thumbnail, in pixels.</summary>
     public int ThumbnailLongEdge { get; set; }
+}
+
+/// <summary>Video poster settings (section <c>Files:Video</c>); the feature is off while <see cref="FfmpegPath"/> is empty.</summary>
+internal sealed class VideoOptions
+{
+    /// <summary>
+    /// The absolute path to the ffmpeg program, never looked up through <c>PATH</c>. Empty turns the feature off; the template does not ship ffmpeg.
+    /// </summary>
+    public string? FfmpegPath { get; set; }
+
+    /// <summary>How long one ffmpeg run may take before it is killed.</summary>
+    public TimeSpan Timeout { get; set; }
+
+    /// <summary>How far into the video the poster frame is taken. Zero takes the first frame.</summary>
+    public TimeSpan PosterOffset { get; set; }
+
+    /// <summary>The most bytes ffmpeg may write as the poster frame; more is treated as a failed run.</summary>
+    public long MaxFrameBytes { get; set; }
+
+    /// <summary>Whether poster generation is on: an ffmpeg path is configured.</summary>
+    public bool IsEnabled => !string.IsNullOrWhiteSpace(FfmpegPath);
 }
 
 /// <summary>How long soft-deleted and quarantined files are kept (section <c>Files:Retention</c>, ADR 0028).</summary>
