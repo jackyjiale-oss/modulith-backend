@@ -11,6 +11,9 @@ using TemplateName.Modules.Auth.Application.Abstractions;
 using TemplateName.Modules.Auth.Domain.Roles;
 using TemplateName.Modules.Auth.Domain.Users;
 using TemplateName.Modules.Auth.Infrastructure.Persistence;
+//#if (files)
+using TemplateName.Modules.Files.Application;
+//#endif
 //#if (notifications)
 using TemplateName.Modules.Notifications.Application;
 //#endif
@@ -66,6 +69,9 @@ public sealed class AuthSeederTests(IntegrationTestWebAppFactory factory) : Inte
             new AuthPermissionSource(),
             //#if (includeSample)
             new SamplePermissionSource(),
+            //#endif
+            //#if (files)
+            new FilesPermissionSource(),
             //#endif
             //#if (notifications)
             new NotificationsPermissionSource(),

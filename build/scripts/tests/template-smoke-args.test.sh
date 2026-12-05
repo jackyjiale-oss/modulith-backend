@@ -50,6 +50,15 @@ refuse "with --generate-only" "cannot be combined" --from-release 1.0.0 --add-mo
 refuse "with --integration" "cannot be combined" --from-release 1.0.0 --add-module Billing --integration
 refuse "with --gates" "cannot be combined" --from-release 1.0.0 --add-module Billing --gates
 
+# --files (ADR 0044): a value is required and only true or false is accepted. "Accepts" is shown by a command line that passes
+# --files false and is then refused for another reason (the version): had --files been unknown, the message would say so instead.
+refuse "--files without a value" "needs a value" --files
+refuse "--files maybe" "--files must be" --files maybe
+refuse "--files False" "--files must be" --files False
+refuse "--files false is a known option" "x.y.z" --files false --from-release 1.0 --add-module Billing
+refuse "--files true is a known option" "x.y.z" --files true --from-release 1.0 --add-module Billing
+refuse "--files false with --from-release" "--files" --files false --from-release 1.0.0 --add-module Billing
+
 if (( failures > 0 )); then
   echo "template-smoke-args tests: $failures failure(s)" >&2
   exit 1

@@ -20,6 +20,10 @@ using TemplateName.Platform.Redis;
 using TemplateName.SharedKernel;
 using TemplateName.Web.Common.Resources;
 using TemplateName.Web.Common.Results;
+//#if (files)
+using TemplateName.Modules.Files;
+using TemplateName.Modules.Files.Resources;
+//#endif
 // modulith:module-usings
 
 namespace TemplateName.ArchitectureTests;
@@ -56,6 +60,9 @@ public static class Assemblies
         typeof(SampleModule).Assembly,
         //#endif
         typeof(AuditModule).Assembly,
+        //#if (files)
+        typeof(FilesModule).Assembly,
+        //#endif
         // modulith:modules
     ];
 
@@ -63,6 +70,9 @@ public static class Assemblies
     public static IReadOnlyList<Assembly> Contracts { get; } =
     [
         typeof(IUserContactDirectory).Assembly,
+        //#if (files)
+        Assembly.Load("TemplateName.Modules.Files.Contracts"),
+        //#endif
         // modulith:contracts
     ];
 
@@ -89,6 +99,9 @@ public static class Assemblies
         //#endif
         //#if (includeSample)
         typeof(SampleErrorMessages),
+        //#endif
+        //#if (files)
+        typeof(FilesErrorMessages),
         //#endif
         // modulith:error-messages
     ];

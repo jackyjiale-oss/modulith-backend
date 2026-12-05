@@ -14,6 +14,9 @@ The checklist of the blueprint (section 16.3), each line with the code or settin
 | [Health checks wired](#health-checks-wired-to-the-load-balancer-or-monitor) | Endpoints and image check exist; the wiring is yours |
 | [Log level and masking](#log-level-information-and-masking) | Defaults set; masking is limited |
 | [Backups and a tested restore](#backups-and-a-tested-restore) | Yours |
+<!--#if (files)-->
+| [File storage](#file-storage) | The host refuses a missing or unwritable root; the volume, its backup and the proxy limit are yours |
+<!--#endif-->
 
 ## `ASPNETCORE_ENVIRONMENT=Production`
 
@@ -91,6 +94,9 @@ The environment of a .NET host that is not told otherwise is `Production`, and t
 ## Health checks wired to the load balancer or monitor
 
 `/health/live` (the process answers) and `/health/ready` (the readiness checks: one per database schema, and any other check tagged `ready`) exist, are anonymous and exempt from rate limiting. The image's `HEALTHCHECK` probes `/health/live`, `container-verify.sh` and the CD smoke test call `/health/ready`, and the IIS script polls the URL you give it. **Yours:** point the load balancer or uptime monitor at `/health/ready` (a database outage then takes the instance out of rotation) and alert on it.
+<!--#if (files)-->
+One of the readiness checks is `files-storage`: an unmounted or read-only storage root takes the instance out of rotation too ([File storage](#file-storage)).
+<!--#endif-->
 <!--#if (caching == "redis")-->
 With Redis down `/health/ready` answers 200 `Degraded`, by design ([`services/api.md`](../services/api.md#health)).
 <!--#endif-->
@@ -104,6 +110,21 @@ With Redis down `/health/ready` answers 200 `Degraded`, by design ([`services/ap
 Nothing in the template takes or tests a backup. **Yours:** schedule database backups and restore one into a scratch database. Back the database up and restore it **as a whole**: the schema holds `auth.DataProtectionKeys`, and a restore that loses it makes every stored TOTP secret unreadable ([Auth module](../modules/auth.md#recovering-access)). The backups contain the key ring wrapped with your certificate ([above](#data-protection-keys-persisted-and-protected)): keep the certificate with the backup set (but not its password beside the PFX), and protect both like secrets. Retention of rows inside the database (outbox, inbox, audit trails) is a different matter and is configured per kind of data ([`services/api.md`](../services/api.md#retention)).
 
 The procedures for restoring a backup, the key ring and its certificate, a contract-phase release and the other operations are the [runbooks](../runbooks/README.md); read them before you need them.
+<!--#if (files)-->
+
+## File storage
+
+Uploaded files are on disk under `Files:Local:RootPath`, not in the database. Outside Development and Testing the host refuses to start when the root is missing, relative, inside the content root or not writable, and the readiness check `files-storage` fails while it stops being usable. **Yours:**
+
+- **The root.** On IIS, a folder outside the site that the pool identity may modify ([`iis.md`](iis.md#file-storage)); in a container, a named volume at `/data/files` with `Files__Local__RootPath=/data/files` ([`docker.md`](docker.md#file-storage)). Several instances share one root and one database.
+- **One root, one database.** A storage root belongs to exactly one database: never point two environments or two databases at one root (the orphan sweep deletes every blob the connected database does not name, after one day). Its brakes skip the sweep while `files.FileObjects` is empty, stop it for the run once more than half of at least 200 examined blobs are unowned, and cap it at `Retention:BatchSize` x `Jobs:MaxBatchesPerRun` deletions a run, but neither a database that names at least half of the blobs nor a window of fewer than 200 blobs (a small store, such as two Development databases sharing the default temp root) is caught ([Files module](../modules/files.md#retention)).
+- **Backups.** The database backup does **not** hold the files: back the root up on the same schedule and restore both together. Restoring a database backup means restoring the files volume to the same point in time.
+- **Disk space.** Watch the free space of the volume that holds the root: no total disk cap exists, and each account may use up to `Files:MaxBytesPerUser`.
+- **Request limits in front.** IIS: the shipped `web.config` raises `maxAllowedContentLength` for `api/v1/files` to 500 MiB plus 1 MiB, and must be raised with any `Files:Kinds:*:MaxBytes` above that ([`iis.md`](iis.md#request-size-limits)). A reverse proxy: raise its body limit (nginx `client_max_body_size`) and read timeout for `/api/v1/files`.
+- **Retention.** `Files:Retention:Deleted` and `Files:Retention:Quarantined` (30 days each) decide how long deleted and quarantined files stay on disk; set them to what your users are promised ([Files module](../modules/files.md#retention)).
+- **Memory.** Image processing needs about 200 MB per image at the default `Files:Images:MaxPixels` (400 MB when it rotates one); lower it on a small host ([Files module](../modules/files.md#image-processing)).
+- **A real scanner,** if users upload files for others: the default `IFileScanner` reports every file clean.
+<!--#endif-->
 
 ## Also before the first release
 
@@ -122,3 +143,6 @@ The procedures for restoring a backup, the key ring and its certificate, a contr
 - [ ] `AllowedHosts` lists the public host names and `127.0.0.1` ([`docker.md`](docker.md#running-it)).
 - [ ] The checks `container`, `codeql` and `gitleaks` are required on `main`, and `.gitleaks.toml` and `.github/` have a CODEOWNERS entry ([`README.md`](README.md#codeql-and-gitleaks)).
 - [ ] For IIS: the [manual checklist](iis.md#manual-checklist-for-a-real-server) has been run on a test server.
+<!--#if (files)-->
+- [ ] The file storage root is set, backed up with the database, and the proxy's body limit admits uploads ([above](#file-storage)).
+<!--#endif-->

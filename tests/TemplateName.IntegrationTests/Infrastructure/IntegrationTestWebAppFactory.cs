@@ -27,6 +27,9 @@ using TemplateName.Modules.Auth;
 using TemplateName.Modules.Auth.Contracts.IntegrationEvents;
 using TemplateName.Modules.Auth.Infrastructure.External;
 using TemplateName.Modules.Auth.Infrastructure.Persistence;
+//#if (files)
+using TemplateName.Modules.Files.Contracts;
+//#endif
 //#if (notifications)
 using TemplateName.Modules.Notifications.Application.Abstractions;
 using TemplateName.Modules.Notifications.Application.Catalog;
@@ -84,6 +87,14 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
     /// to the host's real SignalR pusher, so a hub client connected to that host receives it.
     /// </summary>
     internal RecordingInAppNotificationPusher InAppPusher { get; } = new();
+
+    //#endif
+    //#if (files)
+    /// <summary>
+    /// The storage root (<c>Files:Local:RootPath</c>) of the hosts built by this factory: a folder of its own under the system temp path,
+    /// deleted when the factory is disposed. A test that needs an empty root gives its derived host another one with <c>UseSetting</c>.
+    /// </summary>
+    internal string FilesRootPath { get; } = Path.Combine(Path.GetTempPath(), "TemplateName.Files.IntegrationTests", Guid.NewGuid().ToString("N"));
 
     //#endif
     /// <summary>
@@ -169,6 +180,12 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         await base.DisposeAsync();
         await _sqlServer.DisposeAsync();
         IdentityProvider.Dispose();
+        //#if (files)
+        if (Directory.Exists(FilesRootPath))
+        {
+            Directory.Delete(FilesRootPath, recursive: true);
+        }
+        //#endif
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -184,6 +201,12 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
         builder.UseSetting("Auth:Password:CheckBreached", "false");
         builder.UseSetting("ConnectionStrings:Database", TestsDatabase.ConnectionString);
         builder.UseSetting($"ConnectionStrings:{PersistenceTestsConnectionStringName}", PersistenceTestsDatabase.ConnectionString);
+        //#if (files)
+        // A configured root, which the host never creates (only the unset Development/Testing default is created on start), so the
+        // factory provisions it as a deployment would; the files-storage readiness check requires it to exist.
+        Directory.CreateDirectory(FilesRootPath);
+        builder.UseSetting("Files:Local:RootPath", FilesRootPath);
+        //#endif
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -239,6 +262,9 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
             AddRecordingIntegrationEventHandler<NewDeviceSignedInIntegrationEvent>(services);
             AddRecordingIntegrationEventHandler<ExternalLoginLinkedIntegrationEvent>(services);
             AddRecordingIntegrationEventHandler<ExternalLoginUnlinkedIntegrationEvent>(services);
+            //#if (files)
+            AddRecordingIntegrationEventHandler<FileDeletedIntegrationEvent>(services);
+            //#endif
 
             // And one for the change sets every module's outbox publishes.
             AddRecordingIntegrationEventHandler<EntityChangesRecordedIntegrationEvent>(services);

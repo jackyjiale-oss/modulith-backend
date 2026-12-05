@@ -37,6 +37,12 @@
         { "choice": "redis", "description": "Redis through the Platform.Redis building block." },
         { "choice": "memory", "description": "In-memory only; the Platform.Redis project is not generated." }
       ]
+    },
+    "files": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include the Files module (streamed uploads of documents, images and video)."
     }
   },
   "SpecialCustomOperations": {
@@ -103,7 +109,7 @@
       ],
       "modifiers": [
         {
-          "condition": "(!notifications || !includeSample || caching == \"memory\")",
+          "condition": "(!notifications || !includeSample || caching == \"memory\" || !files)",
           "exclude": [
             "src/Host/TemplateName.Api/packages.lock.json",
             "tests/TemplateName.UnitTests/packages.lock.json",
@@ -163,7 +169,19 @@
           ]
         },
         {
-          "condition": "(!notifications || !includeSample)",
+          "condition": "(!files)",
+          "exclude": [
+            "src/Modules/Files/**",
+            "src/Host/TemplateName.Api/web.config",
+            "tests/TemplateName.UnitTests/Files/**",
+            "tests/TemplateName.IntegrationTests/Files/**",
+            "tests/TemplateName.IntegrationTests/UpgradePath/Seeds/Files/**",
+            "docs/modules/files.md",
+            "docs/adr/0044-file-storage-module.md"
+          ]
+        },
+        {
+          "condition": "(!notifications || !includeSample || !files)",
           "exclude": [
             "tests/TemplateName.IntegrationTests/Documentation/OpenApiSnapshotTests.OpenApi_document_matches_snapshot.verified.json",
             "tests/TemplateName.IntegrationTests/Documentation/OpenApiSnapshotTests.cs"

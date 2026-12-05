@@ -36,6 +36,9 @@ dotnet ef migrations add {Verb}{What} \
   <!--#if (notifications)-->
   Messages to users go through the Notifications module (an integration event in, email and in-app out); a module never sends mail itself. Today only Auth's types exist; see `docs/modules/notifications.md` before adding one.
   <!--#endif-->
+  <!--#if (files)-->
+  Uploaded files belong to the Files module: a module that attaches one stores only its `FileId`, checks it with `IFileDirectory.GetUsableAsync` and handles `FileDeletedIntegrationEvent` idempotently (`TemplateName.Modules.Files.Contracts`); it never reads the `files` schema or the storage folder, and never stores bytes itself. See `docs/modules/files.md`, "Attaching a file in your module".
+  <!--#endif-->
 - Audit a new entity with `[Audited]` (`TemplateName.SharedKernel.Auditing`) when an administrator may need to know who changed it; the Audit module records the field changes, in the same save, through the module's own outbox. Its key is `ValueGeneratedNever()`; a secret carries `[AuditIgnore]` or `[AuditMask]` (and a `byte[]` column `[AuditIgnore]`); a column with a default value is not audited, so it carries `[AuditIgnore]`. Holders of `audit.trails.view` (only `SuperAdmin` by default; grant it to another role deliberately) read every audited property of every module, whatever that module's own permissions, so marking an entity widens what they see. See `docs/modules/audit.md`.
 - A project added to the API's references also needs a `COPY` line (its `.csproj` and `packages.lock.json`) in `build/docker/Dockerfile`, or the image restore fails; the `container` CI job catches it. Pipeline, variables and runbooks: `docs/deployment/README.md`.
 - Tests mirror the source: `tests/{TestProject}/{Module or Area}/{Subject}Tests.cs`.

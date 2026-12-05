@@ -4,7 +4,7 @@
 #   2. run `<image> migrate` against it, retried while the server starts, then run it again: both must exit 0;
 #   3. start `<image>` as the API in Production with the minimum configuration listed below and a non-wildcard AllowedHosts;
 #   4. wait until Docker reports the image's own HEALTHCHECK as `healthy`;
-#   5. GET /health/ready from this machine: 200;
+#   5. GET /health/ready from this machine: 200 with the body `Healthy` (every check tagged `ready` passed);
 #   6. the container's configured user is not root;
 #   7. start `<image>` in Production without the key ring certificate: it must exit non-zero and name Auth:DataProtection:Certificate;
 #   8. remove every container and the network, whatever the outcome; on failure print the container logs first.
@@ -49,6 +49,12 @@
 # registrations (AddInfrastructureCommon, AddHttpSecurity, AddAuthModule, AddAuditModule):
 #if (notifications)
 #   - AddNotificationsModule reads the Notifications section the same way;
+#endif
+#if (files)
+#   - Files__Local__RootPath=/data/files on an anonymous volume at /data/files: outside Development and Testing the host does not
+#     start without an absolute, writable storage root (FilesStorageStartupCheck). The image makes /data/files owned by its non-root
+#     user, and a new volume starts as a copy of that folder, so the user can write to it; step 5 then proves that the `files-storage`
+#     readiness check passes inside the image;
 #endif
 #if (caching == "redis")
 #   - AddPlatformRedis registers nothing while Caching:Provider is memory (the default, below);
@@ -302,6 +308,12 @@ else
   fail "the second migrate exited $? instead of 0."
 fi
 
+# Settings beyond the minimum that every API run below shares, as docker run arguments.
+api_args=()
+#if (files)
+api_args+=(-v /data/files -e Files__Local__RootPath=/data/files)
+#endif
+
 step "3/8 Starting '$image' as the API in Production"
 ConnectionStrings__Database="$connection_string" Auth__Jwt__SigningKeys__0__PrivateKeyPem="$signing_key_pem" \
   Auth__DataProtection__Certificate__Password="$dp_password" \
@@ -315,6 +327,7 @@ ConnectionStrings__Database="$connection_string" Auth__Jwt__SigningKeys__0__Priv
   -e Auth__DataProtection__Certificate__Source=File \
   -e Auth__DataProtection__Certificate__Path=/certs/dp.pfx \
   -e Auth__DataProtection__Certificate__Password \
+  ${api_args[@]+"${api_args[@]}"} \
   "$image" >/dev/null
 pass "the API container started"
 
@@ -361,7 +374,11 @@ while :; do
   fi
   sleep 2
 done
-pass "$ready_url answered 200"
+ready_body="$(cat "$work/ready.body")"
+if [ "$ready_body" != Healthy ]; then
+  fail "$ready_url answered 200 with '$ready_body', not 'Healthy'."
+fi
+pass "$ready_url answered 200 Healthy"
 
 step "6/8 Checking the container's user"
 user="$(inspect "$api" '{{.Config.User}}')"
@@ -384,6 +401,7 @@ ConnectionStrings__Database="$connection_string" Auth__Jwt__SigningKeys__0__Priv
   -e ConnectionStrings__Database \
   -e Auth__Jwt__SigningKeys__0__KeyId=verify \
   -e Auth__Jwt__SigningKeys__0__PrivateKeyPem \
+  ${api_args[@]+"${api_args[@]}"} \
   "$image" >"$work/nocert.log" 2>&1 || nocert_status=$?
 case "$nocert_status" in
   0) fail "the API started in Production without a key ring certificate (exit 0); it must refuse." ;;

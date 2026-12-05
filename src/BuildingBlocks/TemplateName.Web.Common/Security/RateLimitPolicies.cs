@@ -10,4 +10,13 @@ public static class RateLimitPolicies
     /// 429 <c>rate_limit.exceeded</c> problem with <c>Retry-After</c>.
     /// </summary>
     public const string AuthStrict = "auth-strict";
+    //#if (files)
+
+    /// <summary>
+    /// A fixed window per signed-in user (<c>user:{sub}</c>, else the client address as for <see cref="AuthStrict"/>) of 30 requests per
+    /// minute, a fixed limit with no setting, for the upload endpoint of the Files module. It applies on top of the global limiter; a
+    /// rejection is the usual 429 <c>rate_limit.exceeded</c> problem with <c>Retry-After</c>.
+    /// </summary>
+    public const string FilesUpload = "files-upload";
+    //#endif
 }

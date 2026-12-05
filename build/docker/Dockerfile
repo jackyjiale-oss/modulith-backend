@@ -32,18 +32,30 @@ COPY src/Modules/Notifications/TemplateName.Modules.Notifications/TemplateName.M
 COPY src/Modules/Sample/TemplateName.Modules.Sample/TemplateName.Modules.Sample.csproj src/Modules/Sample/TemplateName.Modules.Sample/packages.lock.json src/Modules/Sample/TemplateName.Modules.Sample/
 #endif
 COPY src/Modules/Audit/TemplateName.Modules.Audit/TemplateName.Modules.Audit.csproj src/Modules/Audit/TemplateName.Modules.Audit/packages.lock.json src/Modules/Audit/TemplateName.Modules.Audit/
+#if (files)
+COPY src/Modules/Files/TemplateName.Modules.Files/TemplateName.Modules.Files.csproj src/Modules/Files/TemplateName.Modules.Files/packages.lock.json src/Modules/Files/TemplateName.Modules.Files/
+COPY src/Modules/Files/TemplateName.Modules.Files.Contracts/TemplateName.Modules.Files.Contracts.csproj src/Modules/Files/TemplateName.Modules.Files.Contracts/packages.lock.json src/Modules/Files/TemplateName.Modules.Files.Contracts/
+#endif
 # modulith:module-copies
 COPY src/Host/TemplateName.Api/TemplateName.Api.csproj src/Host/TemplateName.Api/packages.lock.json src/Host/TemplateName.Api/
 RUN dotnet restore src/Host/TemplateName.Api/TemplateName.Api.csproj --locked-mode
 
 COPY src/ src/
 RUN dotnet publish src/Host/TemplateName.Api/TemplateName.Api.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false
+#if (files)
+# The Files module's storage root in the image (Files__Local__RootPath=/data/files). The runtime stage has no shell, so the folder is
+# made here and copied below with the non-root user as its owner: a named volume mounted there starts as a copy of it, writable by that user.
+RUN mkdir -p /data/files
+#endif
 
 # chiseled-extra: distroless (no shell, no package manager) and carries ICU, which the globalised
 # (en, ms, zh-Hans) error messages need.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+#if (files)
+COPY --from=build --chown=$APP_UID:$APP_UID /data/files /data/files
+#endif
 
 # HTTP on 8080 only. TLS ends at the proxy, which forwards the scheme; no https port is set here. (/health/* is exempt from HTTPS
 # redirection, so the HEALTHCHECK below gets its answer either way; every other path would be redirected once an https port is set.)

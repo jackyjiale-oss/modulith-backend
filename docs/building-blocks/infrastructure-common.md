@@ -126,7 +126,13 @@ A cleanup deletes what has outlived its retention (ADR 0028). The building block
   <!--#if (notifications)-->
   `NotificationsInboxCleanup`,
   <!--#endif-->
+  <!--#if (files)-->
+  `FilesOutboxCleanup`,
+  <!--#endif-->
   `AuditInboxCleanup`), and `IdempotencyKeysCleanup`.
+<!--#if (files)-->
+- **Blobs before rows.** The Files module's `FilesCleanup` (daily) is not a `BatchedCleanupJob`: a row may go only after its blobs, so it reads `Retention:BatchSize` rows at a time (keyset on `Id`), deletes their blobs, then deletes the rows whose blobs went, for at most `Jobs:MaxBatchesPerRun` batches a step. It also sweeps blobs no row owns ([Files module: Retention](../modules/files.md#retention)).
+<!--#endif-->
 - **Outbox cleanup.** `AddOutbox<TContext>()` also registers `OutboxCleanupJob<TContext>` (daily). Each batch deletes `OutboxMessages` with `ProcessedAt < cutoff` and the `OutboxMessageConsumers` of those messages in the same transaction (no foreign key joins the tables, so nothing cascades). The predicate is served by the filtered index on `ProcessedAt` (`WHERE ProcessedAt IS NOT NULL`); a test reads the statement's execution plan.
 - **Dead letters stay.** Pending messages and abandoned ones (`ProcessedAt IS NULL`, `AttemptCount >= Outbox:MaxAttempts`) are never deleted. After every run, whether or not the retention is on, the job sets the gauge `platform.outbox.abandoned{context}` (meter `TemplateName.Platform`; `context` is the context's name without `DbContext`) to the number of abandoned messages. The value is set on the instance that ran the job and reported only until that job's next run should have replaced it: the job's interval (`Jobs:{Name}:Interval`, else its daily default) plus `Jobs:LeaseDuration` and `Jobs:TickInterval`. After that the instance reports nothing for the context, so an instance that did not run the job lately, or whose last run threw before it counted, never repeats an old count (`OutboxAbandonedGaugeTests`). Across instances, take the maximum of the most recent reports per `context` (for example `max by (context) (platform_outbox_abandoned)`), never the sum: each report is the whole count, not a share of it, and an instance that did not run the job reports nothing. Alert on that maximum being above zero.
 - **Inbox cleanup.** `AddInbox<TContext>()` also registers `InboxCleanupJob<TContext>` (daily), which deletes `InboxMessages` with `ProcessedAt < cutoff`, `cutoff = now - Retention:Inbox` (7 days by default, so a row processed exactly 7 days ago stays until the next run). The predicate is served by the index on `ProcessedAt`; a test reads the statement's execution plan. A retention of `null` or zero turns it off; the consumers of the module keep working, the table just grows.

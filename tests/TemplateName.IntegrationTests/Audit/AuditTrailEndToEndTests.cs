@@ -13,6 +13,9 @@ using TemplateName.Modules.Auth.Application;
 using TemplateName.Modules.Auth.Domain.Roles;
 using TemplateName.Modules.Auth.Domain.Users;
 using TemplateName.Modules.Auth.Infrastructure.Persistence;
+//#if (files)
+using TemplateName.Modules.Files.Infrastructure.Persistence;
+//#endif
 //#if (notifications)
 using TemplateName.Modules.Notifications.Infrastructure.Persistence;
 //#endif
@@ -312,6 +315,9 @@ public sealed class AuditTrailEndToEndTests(IntegrationTestWebAppFactory factory
             //#if (includeSample)
             scope.ServiceProvider.GetRequiredService<SampleDbContext>(),
             //#endif
+            //#if (files)
+            scope.ServiceProvider.GetRequiredService<FilesDbContext>(),
+            //#endif
             //#if (notifications)
             scope.ServiceProvider.GetRequiredService<NotificationsDbContext>(),
             //#endif
@@ -327,6 +333,9 @@ public sealed class AuditTrailEndToEndTests(IntegrationTestWebAppFactory factory
                 typeof(AuthDbContext),
                 //#if (includeSample)
                 typeof(SampleDbContext),
+                //#endif
+                //#if (files)
+                typeof(FilesDbContext),
                 //#endif
             ],
             ignoreOrder: true);
