@@ -72,7 +72,7 @@
 
   <!--#if (files)-->
   <ItemGroup>
-    <!-- The fake ffmpeg of the video poster tests: built with this project, its output copied into {OutDir}fake-ffmpeg (FakeFfmpegHarness copies that folder for each test). -->
+    <!-- The fake ffmpeg of the video poster tests: built with this project, its output copied into {OutDir}fake-ffmpeg-files (FakeFfmpegHarness copies that folder for each test). -->
     <ProjectReference Include="..\TemplateName.Tests.FakeFfmpeg\TemplateName.Tests.FakeFfmpeg.csproj" ReferenceOutputAssembly="false" OutputItemType="FakeFfmpegBuild" />
     <!-- The harness that copies and drives it, shared with the unit tests (its types are internal, so the source file is linked). -->
     <Compile Include="..\TemplateName.UnitTests\Files\Video\FakeFfmpegHarness.cs" Link="Files\Video\FakeFfmpegHarness.cs" />
@@ -85,7 +85,7 @@
     <ItemGroup>
       <_FakeFfmpegFile Include="$(_FakeFfmpegDirectory)*" />
     </ItemGroup>
-    <Copy SourceFiles="@(_FakeFfmpegFile)" DestinationFolder="$(OutDir)fake-ffmpeg" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_FakeFfmpegFile)" DestinationFolder="$(OutDir)fake-ffmpeg-files" SkipUnchangedFiles="true" />
   </Target>
   <!--#endif-->
 

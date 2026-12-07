@@ -18,7 +18,7 @@ namespace TemplateName.UnitTests.Files.Video;
 /// </summary>
 public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
 {
-    private const string StorageKey = "2026/12/0f8fad5bd9cb469fa165c1c1b5d6a1e2";
+    private const string BlobId = "2026/12/0f8fad5bd9cb469fa165c1c1b5d6a1e2";
     private const string ExitedPrefix = "ffmpeg exited with code 3: ";
     private const int MessageBound = 200;
 
@@ -41,7 +41,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png, frame);
         var input = Video("clip");
 
-        await using var poster = await Generator(fake.Path, new FixedResolver(input)).CreatePosterAsync(StorageKey, "video/mp4", Cancel);
+        await using var poster = await Generator(fake.Path, new FixedResolver(input)).CreatePosterAsync(BlobId, "video/mp4", Cancel);
 
         ReadAll(poster.ShouldNotBeNull()).ShouldBe(frame);
         fake.Runs.ShouldBe(1);
@@ -59,7 +59,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
     {
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
 
-        await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/webm", Cancel);
+        await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(BlobId, "video/webm", Cancel);
 
         poster.ShouldNotBeNull().CanWrite.ShouldBeFalse();
         fake.ReceivedArguments.ShouldContain("matroska");
@@ -71,7 +71,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.ExitNonZero);
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
-            () => Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+            () => Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("exited with code 3");
         exception.Message.ShouldContain("simulated failure");
@@ -83,7 +83,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Junk);
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
-            () => Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+            () => Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("not a PNG");
     }
@@ -95,7 +95,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
             () => Generator(fake.Path, new FixedResolver(Video("clip")), maxFrameBytes: 1024 * 1024, timeout: TimeSpan.FromSeconds(60))
-                .CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+                .CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("wrote more than 1048576 bytes");
         await WaitUntilAsync(() => CountRunning(fake) == 0);
@@ -109,7 +109,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
             () => Generator(fake.Path, new FixedResolver(Video("clip")), timeout: TimeSpan.FromSeconds(3))
-                .CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+                .CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("timed out after 00:00:03");
         var childId = fake.ChildProcessId.ShouldNotBeNull("the grandchild must have started for the tree kill to be proven");
@@ -125,7 +125,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
         var generator = Generator(fake.Path, new FixedResolver(Video("clip")), timeout: TimeSpan.FromMinutes(5));
 
-        var run = generator.CreatePosterAsync(StorageKey, "video/mp4", cancellation.Token);
+        var run = generator.CreatePosterAsync(BlobId, "video/mp4", cancellation.Token);
         await WaitUntilAsync(() => fake.ChildProcessId is not null);
         var childId = fake.ChildProcessId!.Value;
         IsRunning(childId).ShouldBeTrue();
@@ -145,7 +145,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         var clock = Stopwatch.StartNew();
 
         await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip")), timeout: TimeSpan.FromSeconds(20))
-            .CreatePosterAsync(StorageKey, "video/mp4", Cancel);
+            .CreatePosterAsync(BlobId, "video/mp4", Cancel);
 
         ReadAll(poster.ShouldNotBeNull()).ShouldBe(frame);
         clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(15));
@@ -158,7 +158,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.EmptyUnlessOffsetZero, frame);
 
         await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip")), posterOffset: TimeSpan.FromSeconds(1))
-            .CreatePosterAsync(StorageKey, "video/mp4", Cancel);
+            .CreatePosterAsync(BlobId, "video/mp4", Cancel);
 
         ReadAll(poster.ShouldNotBeNull()).ShouldBe(frame);
         fake.Runs.ShouldBe(2);
@@ -173,7 +173,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
             () => Generator(fake.Path, new FixedResolver(Video("clip")), posterOffset: TimeSpan.Zero)
-                .CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+                .CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("produced no frame");
         fake.Runs.ShouldBe(1);
@@ -186,7 +186,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
             () => Generator(fake.Path, new FixedResolver(Video("clip")), posterOffset: TimeSpan.FromSeconds(1))
-                .CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+                .CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("produced no frame");
         fake.Runs.ShouldBe(2);
@@ -198,7 +198,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
         var input = Video("Lee Jia Le é", "vidéo 1 it's.mp4");
 
-        await using var poster = await Generator(fake.Path, new FixedResolver(input)).CreatePosterAsync(StorageKey, "video/mp4", Cancel);
+        await using var poster = await Generator(fake.Path, new FixedResolver(input)).CreatePosterAsync(BlobId, "video/mp4", Cancel);
 
         poster.ShouldNotBeNull();
         Path.GetDirectoryName(fake.Path).ShouldNotBeNull().ShouldContain(" ");
@@ -211,9 +211,9 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
     public async Task The_copy_fallback_deletes_its_temporary_file()
     {
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
-        _storage.Blobs[StorageKey] = [1, 2, 3, 4, 5];
+        _storage.Blobs[BlobId] = [1, 2, 3, 4, 5];
 
-        await using (var poster = await Generator(fake.Path, new FixedResolver(null)).CreatePosterAsync(StorageKey, "video/mp4", Cancel))
+        await using (var poster = await Generator(fake.Path, new FixedResolver(null)).CreatePosterAsync(BlobId, "video/mp4", Cancel))
         {
             poster.ShouldNotBeNull();
         }
@@ -230,10 +230,10 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
     public async Task The_copy_fallback_deletes_its_temporary_file_after_a_failure()
     {
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.ExitNonZero);
-        _storage.Blobs[StorageKey] = [1, 2, 3];
+        _storage.Blobs[BlobId] = [1, 2, 3];
 
         await Should.ThrowAsync<VideoPosterException>(
-            () => Generator(fake.Path, new FixedResolver(null)).CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+            () => Generator(fake.Path, new FixedResolver(null)).CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         var copy = InputOf(fake);
         File.Exists(copy).ShouldBeFalse();
@@ -245,11 +245,11 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
     {
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Sleep);
         byte[] blob = [9, 8, 7, 6, 5, 4, 3, 2, 1];
-        _storage.Blobs[StorageKey] = blob;
+        _storage.Blobs[BlobId] = blob;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
 
         var run = Generator(fake.Path, new FixedResolver(null), timeout: TimeSpan.FromMinutes(5))
-            .CreatePosterAsync(StorageKey, "video/mp4", cancellation.Token);
+            .CreatePosterAsync(BlobId, "video/mp4", cancellation.Token);
         await WaitUntilAsync(() => fake.ChildProcessId is not null);
         var copy = InputOf(fake);
         File.ReadAllBytes(copy).ShouldBe(blob);
@@ -268,7 +268,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         Environment.SetEnvironmentVariable("FFMPEG_TEST_SECRET", "must-not-leak");
         try
         {
-            await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/mp4", Cancel);
+            await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(BlobId, "video/mp4", Cancel);
 
             poster.ShouldNotBeNull();
             fake.EnvironmentVariableCount.ShouldBeLessThanOrEqualTo(cleared);
@@ -286,7 +286,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.HostileStderr);
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
-            () => Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+            () => Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         var message = exception.Message;
         message.ShouldStartWith(ExitedPrefix);
@@ -305,7 +305,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
 
         await using var poster = await Generator("  " + fake.Path + "  ", new FixedResolver(Video("clip")))
-            .CreatePosterAsync(StorageKey, "video/mp4", Cancel);
+            .CreatePosterAsync(BlobId, "video/mp4", Cancel);
 
         poster.ShouldNotBeNull();
         fake.Runs.ShouldBe(1);
@@ -317,7 +317,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         var missing = Path.Combine(_scratch, "no such folder", OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg");
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
-            () => Generator(missing, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/mp4", Cancel));
+            () => Generator(missing, new FixedResolver(Video("clip"))).CreatePosterAsync(BlobId, "video/mp4", Cancel));
 
         exception.Message.ShouldContain("could not be started");
         exception.InnerException.ShouldNotBeNull();
@@ -329,7 +329,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
         var resolver = new FixedResolver(Video("clip"));
 
-        var poster = await Generator(fake.Path, resolver).CreatePosterAsync(StorageKey, "video/quicktime", Cancel);
+        var poster = await Generator(fake.Path, resolver).CreatePosterAsync(BlobId, "video/quicktime", Cancel);
 
         poster.ShouldBeNull();
         fake.Runs.ShouldBe(0);
@@ -486,7 +486,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
     {
         var generator = Generator(ffmpeg, new FixedResolver(video), timeout: TimeSpan.FromSeconds(60));
 
-        await using var poster = await generator.CreatePosterAsync(StorageKey, contentType, Cancel);
+        await using var poster = await generator.CreatePosterAsync(BlobId, contentType, Cancel);
 
         var bytes = ReadAll(poster.ShouldNotBeNull());
         bytes.Take(PngSignature.Length).ShouldBe(PngSignature, contentType);

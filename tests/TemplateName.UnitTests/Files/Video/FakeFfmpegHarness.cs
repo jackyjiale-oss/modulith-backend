@@ -165,8 +165,8 @@ internal sealed class FakeFfmpeg : IDisposable
 
 internal static class FakeFfmpegHarness
 {
-    /// <summary>The folder the test projects' build puts the helper's output in (<c>$(OutDir)fake-ffmpeg</c>).</summary>
-    private static string BuiltHelperFolder => System.IO.Path.Combine(AppContext.BaseDirectory, "fake-ffmpeg");
+    /// <summary>The folder the test projects' build puts the helper's output in (<c>$(OutDir)fake-ffmpeg-files</c>).</summary>
+    private static string BuiltHelperFolder => System.IO.Path.Combine(AppContext.BaseDirectory, "fake-ffmpeg-files");
 
     /// <summary>A minimal valid PNG: 1x1 pixel, 8-bit RGB (one red pixel), one IDAT chunk. Hard-coded so the harness needs no image library.</summary>
     private static readonly byte[] DefaultFrame =
