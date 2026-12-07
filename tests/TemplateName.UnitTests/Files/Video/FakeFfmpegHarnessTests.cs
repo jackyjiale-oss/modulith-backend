@@ -407,10 +407,10 @@ public sealed class FakeFfmpegHarnessTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var stopwatch = Stopwatch.StartNew();
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline)
+            if (stopwatch.Elapsed > TimeSpan.FromSeconds(15))
             {
                 throw new TimeoutException("The condition did not become true in 15 seconds.");
             }

@@ -119,6 +119,24 @@ public sealed class FilesOptionsTests
         Errors(options).ShouldContain(error => error.Contains("Video:Timeout", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("00:05:00", false)]
+    [InlineData("00:05:01", true)]
+    [InlineData("24.20:31:23", true)]
+    public void Video_timeout_has_a_ceiling_of_five_minutes(string timeout, bool refused)
+    {
+        var options = Valid();
+        options.Video.Timeout = TimeSpan.Parse(timeout, System.Globalization.CultureInfo.InvariantCulture);
+
+        var message = Errors(options).FirstOrDefault(error => error.Contains("Video:Timeout", StringComparison.Ordinal));
+
+        (message is not null).ShouldBe(refused);
+        if (refused)
+        {
+            message.ShouldNotBeNull().ShouldContain("00:05:00");
+        }
+    }
+
     [Fact]
     public void Video_poster_offset_may_be_zero_but_not_negative()
     {

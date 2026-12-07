@@ -448,18 +448,45 @@ public sealed class FileUploadedDomainEventHandlerTests
     public async Task Cancellation_propagates_and_nothing_is_saved()
     {
         var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var generator = Substitute.For<IVideoPosterGenerator>();
         generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
+            .Returns<Task<Stream?>>(_ =>
+            {
+                cancellation.Cancel();
+                throw new OperationCanceledException(cancellation.Token);
+            });
         _posters = generator;
 
-        await Should.ThrowAsync<OperationCanceledException>(() => HandleAsync(file));
+        await Should.ThrowAsync<OperationCanceledException>(
+            () => Sut().HandleAsync(new FileUploadedDomainEvent(file.Id), cancellation.Token));
 
         file.Status.ShouldBe(FileStatus.Scanning);
         file.ThumbnailStorageKey.ShouldBeNull();
         _storage.Blobs.Keys.ShouldBe([file.StorageKey]);
         _logger.Entries.ShouldBeEmpty();
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task A_cancellation_that_is_not_the_handlers_own_is_a_poster_failure()
+    {
+        // A timer or a child process inside the generator can end in an OperationCanceledException while the outbox's token is still live.
+        var bytes = Encoding.ASCII.GetBytes("video");
+        var file = Stored(bytes, "video/mp4", FileKind.Video);
+        var generator = Substitute.For<IVideoPosterGenerator>();
+        var foreign = new OperationCanceledException("a timer inside the generator");
+        generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ThrowsAsync(foreign);
+        _posters = generator;
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Blobs[file.StorageKey].ShouldBe(bytes);
+        _logger.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
+        _logger.Exceptions.ShouldBe([foreign]);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

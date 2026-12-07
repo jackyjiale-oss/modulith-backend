@@ -147,8 +147,10 @@ internal sealed partial class FileUploadedDomainEventHandler(
                 overPixelCap = frame is null;
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
+            // Only the outbox's own cancellation (the host stops, the lease ends) propagates; an OperationCanceledException raised inside
+            // the generator while the token is live is a poster failure like any other.
             LogPosterFailed(logger, exception, file.Id, Trim(exception.Message));
         }
 
@@ -233,6 +235,6 @@ internal sealed partial class FileUploadedDomainEventHandler(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The poster frame of video {FileId} has more pixels than Files:Images:MaxPixels; the video stays without a thumbnail")]
     private static partial void LogPosterOverPixelCap(ILogger logger, Guid fileId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete thumbnail {StorageKey} of an image whose processing failed")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete thumbnail {StorageKey} of a file whose processing failed")]
     private static partial void LogCleanupFailed(ILogger logger, Exception exception, string storageKey);
 }

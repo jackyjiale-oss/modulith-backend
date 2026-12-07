@@ -128,6 +128,13 @@ internal sealed class FilesOptions : IValidatableObject
         {
             yield return Problem($"{nameof(Video)}:{nameof(VideoOptions.Timeout)} must be greater than zero.", nameof(Video));
         }
+        else if (Video.Timeout > VideoOptions.MaxTimeout)
+        {
+            // A poster run holds the outbox lease (Outbox:LeaseDuration, one minute by default); see the Files module page, Video thumbnails.
+            yield return Problem(
+                $"{nameof(Video)}:{nameof(VideoOptions.Timeout)} may not be more than {VideoOptions.MaxTimeout:c}: a poster run holds the outbox lease.",
+                nameof(Video));
+        }
 
         if (Video.PosterOffset < TimeSpan.Zero)
         {
@@ -209,7 +216,14 @@ internal sealed class VideoOptions
     /// </summary>
     public string? FfmpegPath { get; set; }
 
-    /// <summary>How long one ffmpeg run may take before it is killed.</summary>
+    /// <summary>The longest <see cref="Timeout"/> that is accepted.</summary>
+    internal static readonly TimeSpan MaxTimeout = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How long one ffmpeg run may take before it is killed, at most <see cref="MaxTimeout"/>. A video gets up to two runs (the retry at the
+    /// first frame), each followed by up to 10 s of waiting for the process tree to end, all inside one claim of the Files outbox, so the
+    /// worst case is twice this plus 20 s; keep that under <c>Outbox:LeaseDuration</c> or another instance may process the same video.
+    /// </summary>
     public TimeSpan Timeout { get; set; }
 
     /// <summary>How far into the video the poster frame is taken. Zero takes the first frame.</summary>
