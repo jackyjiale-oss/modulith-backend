@@ -33,9 +33,11 @@ targetRules = ["generic-api-key"]
 paths = ['''^tests/TemplateName\.UnitTests/Web/AccessTokenRedactionTests\.cs$''']
 regexes = ['''^q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c$''']
 
+#if (files)
 [[allowlists]]
-description = "FfmpegVideoPosterGeneratorTests: a dummy storage key (an earlier commit of the branch named the constant StorageKey)"
+description = "FfmpegVideoPosterGeneratorTests: a dummy storage key (the constant was once named StorageKey, which the generic rule matches; the history of the template repository keeps it)"
 condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^tests/TemplateName\.UnitTests/Files/Video/FfmpegVideoPosterGeneratorTests\.cs$''']
 regexes = ['''^2026/12/0f8fad5bd9cb469fa165c1c1b5d6a1e2$''']
+#endif
