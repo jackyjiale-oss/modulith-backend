@@ -94,8 +94,16 @@ switch (scenario)
         return 0;
 
     case "HostileStderr":
-        Console.Error.Write("first line\r\nForged: entry\n\tafter a tab\0after a nul\u001b[31mred\u007fdel\u0085next " + new string('x', 5000));
-        Console.Error.Flush();
+        // Raw UTF-8, as ffmpeg writes it, so the non-ASCII characters (NEL, LINE SEPARATOR, RIGHT-TO-LEFT OVERRIDE) survive whatever the
+        // console code page is.
+        using (var error = Console.OpenStandardError())
+        {
+            error.Write(System.Text.Encoding.UTF8.GetBytes(
+                "first line\r\nForged: entry\n\tafter a tab\0after a nul\u001b[31mred\u007fdel\u0085next\u2028line sep\u202Eflipped "
+                + new string('x', 5000)));
+            error.Flush();
+        }
+
         return 3;
 
     default:

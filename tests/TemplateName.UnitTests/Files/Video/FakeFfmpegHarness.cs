@@ -35,8 +35,8 @@ internal enum FakeFfmpegScenario
     ChattyStderrThenPng,
 
     /// <summary>
-    /// Exits 3 after writing hostile text to standard error: CR, LF, tab, NUL, an escape sequence, DEL, a C1 control and a line of
-    /// 5,000 characters, as a crafted video could make ffmpeg echo.
+    /// Exits 3 after writing hostile UTF-8 text to standard error: CR, LF, tab, NUL, an escape sequence, DEL, a C1 control, a line
+    /// separator (U+2028), a right-to-left override (U+202E) and a line of 5,000 characters, as a crafted video could make ffmpeg echo.
     /// </summary>
     HostileStderr,
 }

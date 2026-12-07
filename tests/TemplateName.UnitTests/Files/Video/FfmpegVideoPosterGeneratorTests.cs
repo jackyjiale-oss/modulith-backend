@@ -108,10 +108,10 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Sleep);
 
         var exception = await Should.ThrowAsync<VideoPosterException>(
-            () => Generator(fake.Path, new FixedResolver(Video("clip")), timeout: TimeSpan.FromSeconds(1))
+            () => Generator(fake.Path, new FixedResolver(Video("clip")), timeout: TimeSpan.FromSeconds(3))
                 .CreatePosterAsync(StorageKey, "video/mp4", Cancel));
 
-        exception.Message.ShouldContain("timed out");
+        exception.Message.ShouldContain("timed out after 00:00:03");
         var childId = fake.ChildProcessId.ShouldNotBeNull("the grandchild must have started for the tree kill to be proven");
         await WaitUntilAsync(() => CountRunning(fake) == 0 && !IsRunning(childId));
         CountRunning(fake).ShouldBe(0);
@@ -221,6 +221,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         var copy = InputOf(fake);
         Path.IsPathFullyQualified(copy).ShouldBeTrue();
         copy.ShouldStartWith(Path.GetTempPath());
+        Path.GetFileName(Path.GetDirectoryName(copy)).ShouldNotBeNull().ShouldStartWith("TemplateName.Ffmpeg-");
         File.Exists(copy).ShouldBeFalse();
         Directory.Exists(Path.GetDirectoryName(copy)).ShouldBeFalse();
     }
@@ -290,9 +291,12 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         var message = exception.Message;
         message.ShouldStartWith(ExitedPrefix);
         message.Any(char.IsControl).ShouldBeFalse();
+        message.ShouldNotContain('\u2028');
+        message.ShouldNotContain('\u202E');
         message.ShouldNotContain("  ");
         message.Length.ShouldBeLessThanOrEqualTo(ExitedPrefix.Length + MessageBound);
         message.ShouldContain("first line Forged: entry after a tab after a nul");
+        message.ShouldContain("next line sep flipped x");
     }
 
     [Fact]

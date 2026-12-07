@@ -52,8 +52,8 @@ internal static class FfmpegProcess
         ArgumentNullException.ThrowIfNull(arguments);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var workingDirectory = Path.Combine(Path.GetTempPath(), "TemplateName.Ffmpeg", "run-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(workingDirectory);
+        // An unpredictable name, created owner-only (0700) on Unix.
+        var workingDirectory = Directory.CreateTempSubdirectory("TemplateName.Ffmpeg-").FullName;
         try
         {
             var startInfo = new ProcessStartInfo(executable)
@@ -81,8 +81,9 @@ internal static class FfmpegProcess
             }
             catch
             {
-                // Never leave the program running behind an unexpected failure.
+                // Never leave the program running behind an unexpected failure, and let it exit before the process is disposed.
                 Kill(process);
+                await SettleAsync(process.WaitForExitAsync(CancellationToken.None));
                 throw;
             }
         }
@@ -161,7 +162,7 @@ internal static class FfmpegProcess
                 buffer.Write(chunk, 0, read);
             }
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
             // A broken pipe ends the output like its end does; the exit code tells whether the run worked.
         }
@@ -188,7 +189,7 @@ internal static class FfmpegProcess
                 }
             }
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
             // A broken pipe: keep what was read.
         }

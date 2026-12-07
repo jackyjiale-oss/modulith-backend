@@ -42,7 +42,8 @@ internal sealed partial class FfmpegVideoPosterGenerator(
         {
             if (!resolver.TryGetPath(storageKey, out var input))
             {
-                copyFolder = Path.Combine(Path.GetTempPath(), "TemplateName.Ffmpeg", "copy-" + Guid.NewGuid().ToString("N"));
+                // An unpredictable name, created owner-only (0700) on Unix.
+                copyFolder = Directory.CreateTempSubdirectory("TemplateName.Ffmpeg-").FullName;
                 input = await CopyAsync(storageKey, copyFolder, cancellationToken);
             }
 
@@ -64,14 +65,14 @@ internal sealed partial class FfmpegVideoPosterGenerator(
         }
     }
 
-    /// <summary>Removes control characters, collapses spaces and keeps at most 200 characters (whole text elements) of ffmpeg's standard error.</summary>
+    /// <summary>Turns control, separator and format characters into spaces, collapses spaces and keeps at most 200 characters (whole text elements) of ffmpeg's standard error.</summary>
     internal static string Sanitise(string errorText)
     {
         var builder = new StringBuilder(Math.Min(errorText.Length, 4096));
         var lastWasSpace = true;
         foreach (var character in errorText)
         {
-            var isSpace = char.IsControl(character) || character == ' ';
+            var isSpace = character == ' ' || IsUnsafe(character);
             if (isSpace)
             {
                 if (!lastWasSpace)
@@ -108,6 +109,12 @@ internal sealed partial class FfmpegVideoPosterGenerator(
 
         return text[..length].TrimEnd();
     }
+
+    // Control characters (C0, DEL, C1), line and paragraph separators, and format characters (bidi overrides and isolates, zero-width
+    // characters, the byte order mark): each could forge or disguise a log line.
+    private static bool IsUnsafe(char character) =>
+        char.IsControl(character)
+        || char.GetUnicodeCategory(character) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     private static async Task<FfmpegRunResult> RunAsync(
         string executable,
@@ -160,10 +167,9 @@ internal sealed partial class FfmpegVideoPosterGenerator(
         return result.Output;
     }
 
-    /// <summary>Copies the blob to a new GUID-named file (no extension: the demuxer is forced) in <paramref name="folder"/>, which it creates.</summary>
+    /// <summary>Copies the blob to a new GUID-named file (no extension: the demuxer is forced) in <paramref name="folder"/>, which exists.</summary>
     private async Task<string> CopyAsync(string storageKey, string folder, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, Guid.NewGuid().ToString("N"));
         await using var source = await storage.OpenReadAsync(storageKey, cancellationToken);
         await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
