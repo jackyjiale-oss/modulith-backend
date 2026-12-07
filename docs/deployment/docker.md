@@ -94,6 +94,7 @@ ENV Files__Video__FfmpegPath=/opt/ffmpeg/ffmpeg
 USER $APP_UID
 ```
 
+- **BuildKit.** `COPY --chmod` needs BuildKit, which is the default builder of current Docker; with the legacy builder, set the mode in the source stage instead.
 - **Run it as the image user.** The process runs with the API's own permissions, so leave `USER $APP_UID` in place and never run the container as root to make ffmpeg work. Add no capability and no host mount for it.
 - **The start-up check.** With the path set the container **exits at start** unless the file exists and `ffmpeg -version` answers within 10 seconds, naming `Files:Video:FfmpegPath`: a wrong path or a binary the image cannot run shows at the deploy, not at the first upload.
 - **Temp space.** Each run (and the start-up check) makes a `TemplateName.Ffmpeg-*` folder in the container's temp folder, so with a read-only root file system give it a writable temp folder (a `tmpfs` mount).

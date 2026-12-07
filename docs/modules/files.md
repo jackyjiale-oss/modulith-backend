@@ -156,7 +156,7 @@ When the project installs ffmpeg and sets `Files:Video:FfmpegPath`, a newly uplo
 4. With ffmpeg on, `FfmpegVideoPosterGenerator` (Infrastructure) gets the blob's path from the local store (`ILocalFilePathResolver`) and reads the video in place. A storage that cannot give a local path (none ships today; the local store can) would make it copy the blob to a temporary file first and delete the copy afterwards. It runs ffmpeg ([the command line](#the-ffmpeg-command-line)) for one frame at `Files:Video:PosterOffset`. When that run ends with exit code 0 and no bytes (the video is shorter than the offset, or the frame at the offset is damaged) and the offset is more than zero, it runs once more at offset 0; at offset 0 there is no retry.
 5. The output must start with the PNG signature and stay within `Files:Video:MaxFrameBytes`. The existing `IImageProcessor` re-encodes it (sRGB, the pixel cap) and only its WebP thumbnail is kept; it is stored under a new key and the video becomes `Available` with `ThumbnailStorageKey` set in one save. If that save fails the thumbnail is deleted again, as for images.
 
-The video stays `Scanning` while this runs: up to `Files:Video:Timeout` for each of its (at most two) ffmpeg runs, on top of the polling delay of the outbox.
+The video stays `Scanning` while this runs: up to `Files:Video:Timeout` for each of its (at most two) ffmpeg runs, plus up to 10 seconds after each kill for the process tree to end, on top of the polling delay of the outbox. All of it happens inside the outbox's claim, which is bound by `Outbox:LeaseDuration` (see [The timeout and the outbox lease](#the-timeout-and-the-outbox-lease)).
 
 ### The ffmpeg command line
 
@@ -203,8 +203,18 @@ The upload is untrusted and ffmpeg is a large native program that parses it, so 
 - **The temporary copy costs disk.** When the storage gives no local path, the whole video is copied to the system temp folder first: up to `Files:Kinds:Video:MaxBytes` (500 MiB by default) for each video processed at the same time. The local store does not need it.
 - **A process that survives the kill could leave a folder behind.** Each run uses a folder `TemplateName.Ffmpeg-*` in the system temp folder; it is deleted after the run, but a program that outlived the kill could keep it, and nothing sweeps them. The kill waits at most 10 seconds for the tree to end.
 - **A short clip.** A video shorter than `Files:Video:PosterOffset` is retried at offset 0 and normally gets its first frame; with an offset of `00:00:00` there is no retry.
-- **The timeout is 30 seconds by default** for each run; a run that takes longer is killed and the video then has no thumbnail, so raise `Files:Video:Timeout` if your hosts need more.
+- **The timeout is 30 seconds by default** for each run, and `Files:Video:Timeout` may not exceed 5 minutes (the host refuses to start above it). A run that takes longer is killed and the video then has no thumbnail. Before you raise it, read the next section: the timeout is bounded by the outbox lease.
+- **ffmpeg's memory is not capped.** The template limits ffmpeg's time (`Files:Video:Timeout`), standard output (`Files:Video:MaxFrameBytes`) and standard error, and nothing else. The pixel cap of `IImageProcessor` applies only to the frame ffmpeg has already decoded and scaled, so it says nothing about what ffmpeg itself needs to decode the video, which a large keyframe can make large (the template did not measure how large). Put the limit on the host: a container memory limit, and on IIS the application pool's private memory limit, sized for a large keyframe ([checklist](../deployment/production-checklist.md#file-storage)); a run that goes over is killed by the host and the video has no thumbnail. `-max_pixels` and `-threads 1` were not measured and are not in the command line; they are possible future hardening.
 - **No licence is shipped.** The measured ffmpeg builds were GPL (`--enable-gpl --enable-version3`); a build may be LGPL or GPL. The template does not ship ffmpeg: the project checks the terms of the build it distributes ([deployment notes](../deployment/production-checklist.md#file-storage)).
+
+### The timeout and the outbox lease
+
+The poster runs inside the outbox handler, and the dispatcher claims a whole batch of messages (`Outbox:BatchSize`, 20 by default) under one lease of `Outbox:LeaseDuration` (one minute by default; the setting is shared by every module's outbox). One video can take up to two runs of `Files:Video:Timeout`, each followed by up to 10 seconds of waiting for the process tree to end: in the worst case `2 x Timeout + 20 s`, which is 80 seconds with the default timeout and so already more than the default lease. A typical poster took under a second where it was measured, so the worst case needs a video that makes ffmpeg time out on both runs. What happens when a run outlasts the lease:
+
+- **Duplicate processing across instances.** `FileObject` has no concurrency token. Once the lease is over, another instance can claim the same message and process the video again while the first still works on it; both save, the last save wins and the other thumbnail blob is left without a row until the cleanup job's orphan sweep removes it ([Retention](#retention)). The video's own bytes are never touched, so the result is a correct file and one wasted blob.
+- **Head-of-line delay.** A slow video holds the rest of its batch: the dispatcher stops at the first message whose lease has run out and the others wait for a later claim.
+
+The template validates the ceiling (5 minutes) and does **not** check the timeout against `Outbox:LeaseDuration`: the default timeout does not fit the default lease in the worst case, so such a check would refuse the shipped defaults whenever ffmpeg is turned on, and the lease is shared by every module. Keep `2 x Files:Video:Timeout + 20 s` below `Outbox:LeaseDuration` yourself: lower the timeout (15 seconds fits the default lease), or raise `Outbox:LeaseDuration` knowing that a crashed instance's messages then wait that long before another instance retries them, for every module.
 
 ## Attaching a file in your module
 
@@ -277,7 +287,7 @@ Section `Files`, validated on start ([`services/api.md`](../services/api.md#file
 | `Files:Images:MaxPixels` | `50000000` | The most pixels an image may have; larger is quarantined before decoding. Lower it on small hosts ([memory](#image-processing)). |
 | `Files:Images:ThumbnailLongEdge` | `320` | The longer side of a thumbnail, in pixels. |
 | `Files:Video:FfmpegPath` | empty (off) | The absolute path of an ffmpeg program the project installed; empty turns video thumbnails off. Never looked up through `PATH`; the template ships none ([Video thumbnails](#video-thumbnails)). |
-| `Files:Video:Timeout` | `00:00:30` | How long one ffmpeg run may take before its whole process tree is killed. |
+| `Files:Video:Timeout` | `00:00:30` | How long one ffmpeg run may take before its whole process tree is killed; greater than zero and at most `00:05:00`. A video gets up to two runs inside one outbox claim, so keep `2 x Timeout + 20 s` below `Outbox:LeaseDuration` ([The timeout and the outbox lease](#the-timeout-and-the-outbox-lease)). |
 | `Files:Video:PosterOffset` | `00:00:01` | How far into the video the poster frame is taken; `00:00:00` takes the first frame. |
 | `Files:Video:MaxFrameBytes` | `16777216` (16 MiB) | The most bytes ffmpeg may write as the frame; more is a failed run. |
 | `Files:MaxBytesPerUser` | `1073741824` (1 GiB) | The [quota](#quota). |
@@ -351,7 +361,7 @@ Log messages (all with the file id or key, never its contents or name):
 | Warning | `File {FileId} has no stored blob (its upload's save outcome was ambiguous) and is quarantined` | Processing found no blob for a `Scanning` file |
 | Warning | `Image {FileId} could not be decoded and is quarantined` | A corrupt or truncated image |
 | Warning | `Image {FileId} has more pixels than Files:Images:MaxPixels and is quarantined` | An image over the pixel limit |
-| Warning | `Could not delete thumbnail {StorageKey} of an image whose processing failed` | A processing failure after the thumbnail was written |
+| Warning | `Could not delete thumbnail {StorageKey} of a file whose processing failed` | A processing failure after the thumbnail was written (an image's or a video's) |
 | Warning | `Video {FileId} could not get a poster and stays without a thumbnail: {Reason}` | Any poster failure: ffmpeg missing, not startable, crashed, timed out, wrote too much or not a PNG, gave no frame, or a frame the image processor could not decode; `{Reason}` is at most 200 characters, one line, and may carry a short sanitised piece of ffmpeg's own error text |
 | Warning | `The poster frame of video {FileId} has more pixels than Files:Images:MaxPixels; the video stays without a thumbnail` | A frame over the pixel cap (only possible with a very low `MaxPixels`, since a frame is at most 1280 pixels a side) |
 | Warning | `Could not delete the temporary copy of a video in {Folder}` | The poster step copied a video to the temp folder (storage without a local path) and could not remove the copy |
