@@ -1,5 +1,8 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using TemplateName.Modules.Files;
 using TemplateName.Modules.Files.Application;
 using TemplateName.Modules.Files.Application.Abstractions;
 using TemplateName.Modules.Files.Infrastructure.Storage;
@@ -249,6 +252,140 @@ public sealed class LocalFileStorageTests : IDisposable
 
         File.Exists(Path.Combine(_parent, "x")).ShouldBeFalse();
         Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task TryGetPath_returns_the_file_inside_the_root()
+    {
+        var key = FileStorageKeys.NewFinal(new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero));
+        await _storage.WriteAsync(key, new MemoryStream([3, 1, 4, 1, 5]), Ct);
+
+        _storage.TryGetPath(key, out var path).ShouldBeTrue();
+
+        Path.IsPathFullyQualified(path).ShouldBeTrue();
+        File.Exists(path).ShouldBeTrue();
+        path.ShouldStartWith(_root + Path.DirectorySeparatorChar);
+        (await File.ReadAllBytesAsync(path, Ct)).ShouldBe([3, 1, 4, 1, 5]);
+    }
+
+    [Fact]
+    public async Task A_tmp_key_that_exists_resolves()
+    {
+        var key = FileStorageKeys.NewTemporary();
+        await _storage.WriteAsync(key, new MemoryStream([8]), Ct);
+
+        _storage.TryGetPath(key, out var path).ShouldBeTrue();
+
+        path.ShouldBe(Path.Combine(_root, "tmp", key[4..]));
+    }
+
+    [Fact]
+    public void TryGetPath_is_false_for_a_missing_file()
+    {
+        _storage.TryGetPath(FileStorageKeys.NewTemporary(), out var temporary).ShouldBeFalse();
+        _storage.TryGetPath(FileStorageKeys.NewFinal(DateTimeOffset.UtcNow), out var final).ShouldBeFalse();
+
+        temporary.ShouldBeEmpty();
+        final.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("../x")]
+    [InlineData("/etc/x")]
+    [InlineData("C:\\x")]
+    [InlineData("C:/x")]
+    [InlineData("tmp/../../x")]
+    [InlineData("tmp/..")]
+    [InlineData("..")]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("tmp")]
+    [InlineData("tmp/")]
+    [InlineData("tmp//0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData("/tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData("tmp\\0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData("tmp/NOT-A-GUID")]
+    [InlineData("tmp/CON")]
+    [InlineData("tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b.")]
+    [InlineData("tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b ")]
+    [InlineData("tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b\n")]
+    [InlineData("tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b\0")]
+    [InlineData("tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b.png")]
+    [InlineData("tmp/0B0C3F4A-1C2D-4E5F-8A9B-0C1D2E3F4A5B")]
+    [InlineData("tmp/0b0c3f4a1c2d4e5f8a9b0c1d2e3f4a5b")]
+    [InlineData("tmp/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/x")]
+    [InlineData("2026/13/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData("2026/12/../../x")]
+    [InlineData("2026\\12\\0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData("other/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData(".partial/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    [InlineData("\u0662\u0660\u0662\u0666/12/0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    public async Task TryGetPath_is_false_for_hostile_keys(string key)
+    {
+        // Real files exist where a weak check could be tricked into pointing: a partial, a stray file in the root and one outside it.
+        Directory.CreateDirectory(Path.Combine(_root, ".partial"));
+        await File.WriteAllBytesAsync(Path.Combine(_root, ".partial", "0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b"), [1], Ct);
+        await File.WriteAllBytesAsync(Path.Combine(_root, "x"), [1], Ct);
+        await File.WriteAllBytesAsync(Path.Combine(_parent, "x"), [1], Ct);
+
+        _storage.TryGetPath(key, out var path).ShouldBeFalse();
+
+        path.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TryGetPath_is_false_for_a_null_key()
+    {
+        _storage.TryGetPath(null!, out var path).ShouldBeFalse();
+
+        path.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(300)]
+    [InlineData(5000)]
+    [InlineData(70000)]
+    public void TryGetPath_never_throws_for_very_long_keys(int length)
+    {
+        var tooLong = new string('a', length);
+
+        Should.NotThrow(() => _storage.TryGetPath(tooLong, out _).ShouldBeFalse());
+        Should.NotThrow(() => _storage.TryGetPath("tmp/" + tooLong, out _).ShouldBeFalse());
+        Should.NotThrow(() => _storage.TryGetPath("2026/12/" + tooLong, out _).ShouldBeFalse());
+    }
+
+    [Theory]
+    [InlineData("tmp/<>|\"?*:")]
+    [InlineData("tmp/\u0001\u001f")]
+    [InlineData("a\0b")]
+    [InlineData("\0")]
+    [InlineData("tmp/\ud800")]
+    [InlineData("tmp/\u202e\u0000")]
+    [InlineData("\u00e9\u4e2d\u6587/\U0001F600")]
+    [InlineData("\\\\server\\share\\x")]
+    [InlineData("\\\\?\\C:\\x")]
+    [InlineData("tmp/\u00ad0b0c3f4a-1c2d-4e5f-8a9b-0c1d2e3f4a5b")]
+    public void TryGetPath_never_throws(string key)
+    {
+        Should.NotThrow(() => _storage.TryGetPath(key, out _).ShouldBeFalse());
+    }
+
+    [Fact]
+    public void The_same_storage_instance_serves_both_interfaces()
+    {
+        var services = new ServiceCollection();
+        FilesModule.AddStorage(services, new ConfigurationBuilder().Build());
+        services.AddSingleton(Options.Create(new FilesOptions { Local = new LocalStorageOptions { RootPath = _root } }));
+        services.AddSingleton<IHostEnvironment>(Environment("Production"));
+        using var provider = services.BuildServiceProvider();
+
+        var storage = provider.GetRequiredService<IFileStorage>();
+        var resolver = provider.GetRequiredService<ILocalFilePathResolver>();
+
+        resolver.ShouldBeSameAs(storage);
+        storage.ShouldBeOfType<LocalFileStorage>();
+        provider.GetRequiredService<IFileStorage>().ShouldBeSameAs(storage);
     }
 
     [Fact]

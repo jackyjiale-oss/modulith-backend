@@ -68,7 +68,7 @@ public static class FilesModule
     /// refused), <c>FilesStorageStartupCheck</c>, which refuses to start the host outside Development and Testing when
     /// <c>Files:Local:RootPath</c> is missing, relative, inside the content root or not writable, and the readiness check
     /// <c>files-storage</c> (<c>FilesStorageHealthCheck</c>, tagged <c>ready</c>), which fails while the root is missing or not writable.
-    /// <c>IFileStorage</c> (the local file system, the only provider) is a singleton.
+    /// <c>IFileStorage</c> (the local file system, the only provider) and <c>ILocalFilePathResolver</c> are one singleton.
     /// </summary>
     internal static void AddStorage(IServiceCollection services, IConfiguration configuration)
     {
@@ -78,7 +78,11 @@ public static class FilesModule
             .ValidateOnStart();
         services.AddHostedService<FilesStorageStartupCheck>();
         services.AddHealthChecks().AddCheck<FilesStorageHealthCheck>(FilesStorageHealthCheck.Name, tags: ["ready"]);
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
+
+        // One instance serves both: the storage and the resolver of the blobs' file paths.
+        services.AddSingleton<LocalFileStorage>();
+        services.AddSingleton<IFileStorage>(provider => provider.GetRequiredService<LocalFileStorage>());
+        services.AddSingleton<ILocalFilePathResolver>(provider => provider.GetRequiredService<LocalFileStorage>());
     }
 
     /// <summary>Maps the module's endpoints (<c>files</c>); <paramref name="app"/> is the host's <c>/api/v1</c> group.</summary>
