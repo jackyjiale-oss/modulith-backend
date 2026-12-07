@@ -84,7 +84,10 @@ public sealed class FakeFfmpegHarnessTests
     [Fact]
     public async Task Version_is_answered()
     {
-        foreach (var scenario in Enum.GetValues<FakeFfmpegScenario>())
+        // The two scenarios that break -version on purpose are the startup check's test material.
+        var answering = Enum.GetValues<FakeFfmpegScenario>()
+            .Where(scenario => scenario is not (FakeFfmpegScenario.VersionExitsNonZero or FakeFfmpegScenario.VersionSleeps));
+        foreach (var scenario in answering)
         {
             using var fake = FakeFfmpegHarness.Create(scenario);
 

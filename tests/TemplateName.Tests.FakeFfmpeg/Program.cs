@@ -1,6 +1,6 @@
 // A stand-in for ffmpeg. The scenario (scenario.txt) and the frame (frame.png) are read from the folder this program runs from;
 // what a run saw is written there too (args.txt, env.txt, stdin.txt, child.pid) for the test to read. `-version` is answered in
-// every scenario, as the real ffmpeg answers it.
+// every scenario, as the real ffmpeg answers it, except the two that exist to break it (VersionExitsNonZero, VersionSleeps).
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -23,14 +23,27 @@ File.WriteAllText(
     Environment.GetEnvironmentVariables().Count.ToString(CultureInfo.InvariantCulture));
 File.WriteAllText(Path.Combine(folder, "stdin.txt"), StandardInputIsClosed() ? "closed" : "open");
 
-if (args is ["-version"])
-{
-    WriteOutput("ffmpeg version fake\n"u8);
-    return 0;
-}
-
 var scenarioFile = Path.Combine(folder, "scenario.txt");
 var scenario = File.Exists(scenarioFile) ? File.ReadAllText(scenarioFile).Trim() : string.Empty;
+
+if (args is ["-version"])
+{
+    switch (scenario)
+    {
+        case "VersionExitsNonZero":
+            Console.Error.WriteLine("fake-ffmpeg: simulated broken program");
+            return 5;
+
+        case "VersionSleeps":
+            Thread.Sleep(TimeSpan.FromHours(1));
+            return 0;
+
+        default:
+            WriteOutput("ffmpeg version fake\n"u8);
+            return 0;
+    }
+}
+
 switch (scenario)
 {
     case "Png":

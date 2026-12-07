@@ -39,6 +39,12 @@ internal enum FakeFfmpegScenario
     /// separator (U+2028), a right-to-left override (U+202E) and a line of 5,000 characters, as a crafted video could make ffmpeg echo.
     /// </summary>
     HostileStderr,
+
+    /// <summary>Answers <c>-version</c> with exit code 5 and a message on standard error (a program that is not a working ffmpeg).</summary>
+    VersionExitsNonZero,
+
+    /// <summary>Never answers <c>-version</c>: sleeps until it is killed.</summary>
+    VersionSleeps,
 }
 
 /// <summary>
