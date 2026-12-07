@@ -1,6 +1,6 @@
 # Video thumbnails: an optional poster step in the Files module
 
-Status: design approved in conversation 2026-12-05, awaiting review of this written spec. Next step after approval: the implementation plan (`superpowers:writing-plans`).
+Status: implemented (approved 2026-12-05; built on the branch `feat/video-thumbnails` from the plan `docs/superpowers/plans/2026-12-05-video-thumbnails.md`). The decision record is ADR 0045 (`docs/adr/0045-video-poster-with-ffmpeg.md`) and the module page is `docs/modules/files.md`, "Video thumbnails". Details the build settled beyond the text below: the forced demuxers are the single names `mov` and `matroska`, the retry at offset 0 happens only when `PosterOffset` is above zero, and the configured path is trimmed before every use.
 
 ## Purpose
 

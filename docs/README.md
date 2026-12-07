@@ -44,7 +44,7 @@ On a pull request whose base branch has a committed OpenAPI snapshot, the breaki
 | [`modules/sample.md`](modules/sample.md) | Sample: leave requests, the worked example of every pattern |
 <!--#endif-->
 <!--#if (files)-->
-| [`modules/files.md`](modules/files.md) | Files: streamed uploads of images, documents and video, checked by content, images cleaned and thumbnailed, private downloads with Range, quota, retention, `IFileDirectory` for attaching a file from another module, storage root and deployment |
+| [`modules/files.md`](modules/files.md) | Files: streamed uploads of images, documents and video, checked by content, images cleaned and thumbnailed, optional video thumbnails through a project-installed ffmpeg, private downloads with Range, quota, retention, `IFileDirectory` for attaching a file from another module, storage root and deployment |
 <!--#endif-->
 | [`modules/_template.md`](modules/_template.md) | The required outline; copy it to `modules/{module}.md` when you add a module |
 
@@ -126,6 +126,7 @@ On a pull request whose base branch has a committed OpenAPI snapshot, the breaki
 | [0043](adr/0043-version-1-0-and-what-the-package-promises.md) | Version 1.0: what a major version of the package protects (package ID, template identities and short names, parameters and their values, the .NET major, the built-in HTTP API, `modulith-module` within a major); graduation from the candidates by `prerelease: false`, the three candidate keys dropped once `v1.0.0` exists |
 <!--#if (files)-->
 | [0044](adr/0044-file-storage-module.md) | File uploads: an optional module with a private local store, streamed multipart uploads (one file part, extra parts ignored) and SkiaSharp (MIT) for images; a type policy by content, WebP thumbnails, an orphan sweep, a shipped `web.config` for the IIS request limit; the licence, native-asset, ADR 0043 and IIS findings |
+| [0045](adr/0045-video-poster-with-ffmpeg.md) | Video thumbnails: ffmpeg, a native program, run on an untrusted upload only when the project installs it (off by default, never bundled); a no-op default behind `IVideoPosterGenerator`, a forced demuxer and the `file` protocol only, no shell, a cleared environment, a timeout that kills the process tree, output caps, a start-up check, failures that leave the video without a thumbnail; new uploads only |
 <!--#endif-->
 
 A new decision gets the next number: `adr/NNNN-kebab-title.md`, in the same format, listed here and in the architecture overview.
