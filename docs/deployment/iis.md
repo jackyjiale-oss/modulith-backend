@@ -102,6 +102,18 @@ A reverse proxy or a load balancer in front of IIS (Application Request Routing,
 ## File storage
 
 The Files module keeps uploads under `Files:Local:RootPath`, which must be an absolute folder **outside the site folder**: the swap mirrors the publish folder over the site with `robocopy /MIR`, which would delete a store kept inside it, and the host refuses to start with a root inside its content root. Create the folder (for example `D:\AppData\api-files`), grant the app pool identity (`IIS AppPool\<pool name>`) **Modify** on it, and set `Files__Local__RootPath` as an environment variable of the app pool beside the other settings ([Server settings](#server-settings)). Outside Development the host does not start when the folder is missing or not writable, and the readiness check `files-storage` fails while it is. On a web farm every server needs the same folder (a share every pool identity can write to). Back the folder up with the database: the database backup does not hold the files ([Files module](../modules/files.md#storage-root-and-deployment)).
+
+### Video thumbnails (ffmpeg)
+
+A video gets a thumbnail only when the project installs ffmpeg and sets `Files__Video__FfmpegPath`; the template ships none, and with the setting empty (the default) nothing changes ([Files module: Video thumbnails](../modules/files.md#video-thumbnails), [ADR 0045](../adr/0045-video-poster-with-ffmpeg.md)).
+
+1. **Install ffmpeg outside the site folder**, for example `C:\Tools\ffmpeg\ffmpeg.exe`: the swap mirrors the publish folder over the site with `robocopy /MIR` and would delete it. Take the program from a source you trust and verify its checksum or signature yourself; the template names no download.
+2. **Give the app pool identity (`IIS AppPool\<pool name>`) Read and Execute on the folder, and nothing more**: not Modify, so a compromised process cannot replace the program.
+3. **Set `Files__Video__FfmpegPath`** to the program's absolute path as an environment variable of the app pool, beside the other settings ([Server settings](#server-settings)). It is never looked up through `PATH`.
+4. **Run the pool under a low-privilege identity** (the manual checklist below already asks for a least-privilege identity). ffmpeg runs with the API's own permissions, an empty environment and no shell; it is a native parser of untrusted uploads, so the account must be able to read little beyond the storage root and the program.
+5. **The start-up check.** With the path set the site fails to start unless the file exists and `ffmpeg -version` answers within 10 seconds; the error names `Files:Video:FfmpegPath`. Each run uses a `TemplateName.Ffmpeg-*` folder in the pool identity's temp folder, so that folder must be writable.
+6. **Keep ffmpeg updated.** The template does not update it; replace the program when ffmpeg publishes a security fix.
+7. **Licence.** The template does not ship ffmpeg. The ffmpeg builds the template's tests measured were GPL (`--enable-gpl --enable-version3`); a build may be LGPL or GPL, so read the terms of **your** build before you distribute it ([production checklist](production-checklist.md#file-storage)).
 <!--#endif-->
 
 ## The key ring certificate
@@ -140,6 +152,7 @@ Tick these on a staging or test server before the first production release, and 
 - [ ] The runtime settings and secrets are set (app pool environment variables and `appsettings.Production.json`); the runtime login cannot change the schema.
 <!--#if (files)-->
 - [ ] **File storage.** `Files__Local__RootPath` names a folder outside the site that the pool identity can modify; `/health/ready` answers 200. The published `web.config` holds both the `aspNetCore` handler and the `api/v1/files` `requestLimits` block; an upload of about 40 MB (above IIS's default) succeeds, and a request to another route with a body of about 40 MB is refused (404.13 from IIS, or 413 from the application).
+- [ ] **Video thumbnails, only if ffmpeg is installed.** `Files__Video__FfmpegPath` names an ffmpeg outside the site that the pool identity can read and execute but not change; the site starts (set the path wrong and recycle the pool: it must fail to start naming `Files:Video:FfmpegPath`); an uploaded MP4 becomes `Available` with `hasThumbnail` true, and a file that is not a video, renamed `.mp4`, is refused with 415 `files.content_mismatch`.
 <!--#endif-->
 - [ ] **Key ring certificate.** The certificate is in `Cert:\LocalMachine\My` with its private key, `IIS AppPool\<pool name>` has **Read** on that key, and the pool's environment has `Auth__DataProtection__Certificate__Source=Store` and the thumbprint. The site starts; `GET /health/ready` answers 200. Then remove the grant and recycle the pool: the site must fail to start with the message naming `Auth:DataProtection:Certificate` (the drill that proves the grant is what matters); put the grant back. On a web farm repeat on every server.
 - [ ] The self-hosted runner is registered with the labels `self-hosted`, `windows`, `iis`, runs as an account with the rights listed above, and can reach the database.

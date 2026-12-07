@@ -2,7 +2,7 @@
 
 ## Purpose and boundaries
 
-The Files module accepts uploads of images, documents and video, decides what each file really is, cleans images and gives them a thumbnail, keeps the bytes in a private store and gives them back to their owner. It is optional: a project generated with `--files false` has no Files module, no `files` schema and no `web.config` ([ADR 0044](../adr/0044-file-storage-module.md), [ADR 0035](../adr/0035-template-switches-by-engine-conditionals.md)).
+The Files module accepts uploads of images, documents and video, decides what each file really is, cleans images and gives them a thumbnail (a video gets one too when the project installs ffmpeg, see [Video thumbnails](#video-thumbnails)), keeps the bytes in a private store and gives them back to their owner. It is optional: a project generated with `--files false` has no Files module, no `files` schema and no `web.config` ([ADR 0044](../adr/0044-file-storage-module.md), [ADR 0035](../adr/0035-template-switches-by-engine-conditionals.md)).
 
 It owns:
 
@@ -10,7 +10,7 @@ It owns:
 - the upload, the type check by content, the scan seam, image processing, downloads with Range support, delete, the administrators' list and the cleanup job;
 - two things in `TemplateName.Modules.Files.Contracts` for other modules: `IFileDirectory`, to check a file a user wants to attach, and `FileDeletedIntegrationEvent`.
 
-It deliberately does not do: signed or public links, sharing a file with another user, chunked, resumable or direct-to-storage uploads, Azure Blob or S3 storage, video processing (posters, transcoding), a real virus scanner, deduplication, reference counting or tenancy. Each is a later spec behind the same interfaces.
+It deliberately does not do: signed or public links, sharing a file with another user, chunked, resumable or direct-to-storage uploads, Azure Blob or S3 storage, video processing beyond one poster frame (no transcoding, duration or other metadata, animated previews, backfill of old videos or regenerate endpoint, [Video thumbnails](#video-thumbnails)), a real virus scanner, deduplication, reference counting or tenancy. Each is a later spec behind the same interfaces.
 
 It references no other module. Other modules never read its tables: they store a file's id and ask `IFileDirectory` ([Attaching a file in your module](#attaching-a-file-in-your-module)).
 
@@ -22,7 +22,7 @@ It references no other module. Other modules never read its tables: they store a
 | `GET /api/v1/files` | any signed-in user | 200: the caller's own files, newest first: `CursorPage<FileListItemResponse>` (ADR 0010; `pageSize`, `cursor`, `sort` of `createdAt` (default `-createdAt`), `sizeBytes` or `fileName`, `includeTotalCount`); 400 `validation.failed` |
 | `GET /api/v1/files/{id:guid}` | the owner | 200 `FileResponse`: id, file name, detected content type, kind, status, size, SHA-256, width and height (images), whether there is a thumbnail, created at; clients poll it for the status after an upload; 404 `files.not_found` |
 | `GET /api/v1/files/{id:guid}/content` | the owner | 200 or 206: the stored bytes; 304 on a matching `If-None-Match`; 416 for a range past the end; 409 `files.not_available` while `Scanning` or `Quarantined`; 404 `files.not_found`; `?inline=true` (see [Downloads](#downloads)) |
-| `GET /api/v1/files/{id:guid}/thumbnail` | the owner | 200 or 206: the image's thumbnail (`image/webp`), always `inline`; 304 on a matching `If-None-Match`; 416 for a range past the end; 409 `files.not_available` while `Scanning` or `Quarantined`, checked first, so a `Scanning` document or video answers 409 too; 404 `files.not_found` when an available file has no thumbnail (every document and video) |
+| `GET /api/v1/files/{id:guid}/thumbnail` | the owner | 200 or 206: the thumbnail (`image/webp`) of an image, or of a video that got a poster frame ([Video thumbnails](#video-thumbnails)), always `inline`; 304 on a matching `If-None-Match`; 416 for a range past the end; 409 `files.not_available` while `Scanning` or `Quarantined`, checked first, so a `Scanning` document or video answers 409 too; 404 `files.not_found` when an available file has no thumbnail (every document, and every video that got no poster) |
 | `DELETE /api/v1/files/{id:guid}` | the owner, or a holder of `files.files.delete` | soft delete; 204 with no body; 404 `files.not_found` for anyone else, for a missing file and for one already deleted (see below) |
 | `GET /api/v1/admin/files` | `files.files.view` | 200: every user's files, the same paging and sorts, with the filters `ownerUserId` and `status`; each item adds `ownerUserId`; 400 `validation.failed`, 403 |
 
@@ -142,6 +142,80 @@ Images are processed after the upload, by the outbox handler ([Background proces
 
 The thumbnail is written under a new key. The re-encoded image then replaces the original under the file's own key. A retry after that overwrite but before the save re-encodes the already re-encoded bytes (a second lossy pass for JPEG and WebP). A quarantined file's blob stays until the retention sweep.
 
+## Video thumbnails
+
+When the project installs ffmpeg and sets `Files:Video:FfmpegPath`, a newly uploaded MP4 or WebM gets a thumbnail: one still frame from the video, turned into the same WebP thumbnail an image gets (`image/webp`, at most `Files:Images:ThumbnailLongEdge` on the longer side) and served from `GET /api/v1/files/{id}/thumbnail`. `hasThumbnail` is then `true`. The video's own bytes, size and SHA-256 are never touched, and its `width` and `height` stay `null`, because the frame is scaled down before it is used and its size is not the video's. The decision and the alternatives are in [ADR 0045](../adr/0045-video-poster-with-ffmpeg.md).
+
+**It is off by default.** While `Files:Video:FfmpegPath` is empty a no-op generator is registered and nothing changes: a video ends `Available` with no thumbnail, as before. The template ships no ffmpeg and never looks one up through `PATH`: the project installs it and names it by absolute path ([Docker](../deployment/docker.md#video-thumbnails-ffmpeg), [IIS](../deployment/iis.md#video-thumbnails-ffmpeg), [checklist](../deployment/production-checklist.md#file-storage)).
+
+### From upload to thumbnail
+
+1. The upload is stored and saved `Scanning` as for every file ([Upload](#upload)).
+2. The outbox handler `FileUploadedDomainEventHandler` checks the file is still `Scanning` and its blob exists, and runs the scanner, all as before ([Background processing](#background-processing)).
+3. For a video it asks `IVideoPosterGenerator` (Application) for a still. With ffmpeg off the answer is "none".
+4. With ffmpeg on, `FfmpegVideoPosterGenerator` (Infrastructure) gets the blob's path from the local store (`ILocalFilePathResolver`) and reads the video in place. A storage that cannot give a local path (none ships today; the local store can) would make it copy the blob to a temporary file first and delete the copy afterwards. It runs ffmpeg ([the command line](#the-ffmpeg-command-line)) for one frame at `Files:Video:PosterOffset`. When that run ends with exit code 0 and no bytes (the video is shorter than the offset, or the frame at the offset is damaged) and the offset is more than zero, it runs once more at offset 0; at offset 0 there is no retry.
+5. The output must start with the PNG signature and stay within `Files:Video:MaxFrameBytes`. The existing `IImageProcessor` re-encodes it (sRGB, the pixel cap) and only its WebP thumbnail is kept; it is stored under a new key and the video becomes `Available` with `ThumbnailStorageKey` set in one save. If that save fails the thumbnail is deleted again, as for images.
+
+The video stays `Scanning` while this runs: up to `Files:Video:Timeout` for each of its (at most two) ffmpeg runs, plus up to 10 seconds after each kill for the process tree to end, on top of the polling delay of the outbox. All of it happens inside the outbox's claim, which is bound by `Outbox:LeaseDuration` (see [The timeout and the outbox lease](#the-timeout-and-the-outbox-lease)).
+
+### The ffmpeg command line
+
+One element per argument, started through `ProcessStartInfo.ArgumentList` (the single quotes belong to the filter's syntax; no shell is involved):
+
+```text
+-nostdin -hide_banner -loglevel error -protocol_whitelist file -ss <offset> -f <demuxer> -i <path>
+-frames:v 1 -an -sn -dn
+-vf scale=w='min(1280,iw)':h='min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2
+-f image2pipe -c:v png pipe:1
+```
+
+`<demuxer>` is `mov` for `video/mp4` and `matroska` for `video/webm`, from the type the module detected, never the client's. `-protocol_whitelist`, `-f` and `-ss` come before `-i`, where they apply to the input (`-ss` there is a fast keyframe seek). Neither side of the frame exceeds 1280 px, it is never scaled up and both sides are even. The template measured this list on ffmpeg 9.1, on Windows and with a static Linux build as the non-root user of the chiseled image (the figures are in the spec's "Measured" section).
+
+### When it fails
+
+A poster is a preview, so it never blocks or condemns the video:
+
+- A failed or empty poster leaves the video `Available` with no thumbnail and logs one warning with the file id ([Observability](#observability)). "Failed" means ffmpeg is missing or cannot start, exits non-zero, passes the timeout, writes more than `Files:Video:MaxFrameBytes`, writes something that is not a PNG or nothing at all after the retry, or the image processor cannot decode the frame or finds it over the pixel cap. The video is not quarantined for this and nothing is retried.
+- **Only cancellation propagates.** When the host shuts down while ffmpeg runs, the process tree is killed and `OperationCanceledException` leaves the handler, so the outbox retries the message later.
+- A storage or database failure while writing the thumbnail or saving the row is not a poster failure: it throws, the thumbnail is deleted and the outbox retries, as for images.
+- **New uploads only.** A video uploaded before the path was set stays without a thumbnail: there is no backfill job and no regenerate endpoint.
+- No API, error code or database change: a poster failure is never shown to the user.
+
+### Startup check
+
+When `Files:Video:FfmpegPath` is set, `FfmpegStartupCheck` runs at start and the host **refuses to start** unless the (trimmed) path is an existing file and `ffmpeg -version` runs and exits 0 within 10 seconds; the error names `Files:Video:FfmpegPath`. A typo or a missing install surfaces at the deploy, not at the first upload. It is a hosted service, so `migrate` (which never starts the host) is not subject to it. The `Files:Video:*` options are validated on start like the other `Files` options ([`services/api.md`](../services/api.md#files)).
+
+### Security
+
+The upload is untrusted and ffmpeg is a large native program that parses it, so the step is built to give a hostile file as little as possible:
+
+- **The format is forced and only `file` is opened.** Without a forced demuxer, an uploaded text file made ffmpeg 9.1 read another local file through its `ffconcat` demuxer (under any name), or through an HLS playlist (named `.m3u8`; storage keys have no extension, so only the concat route was open there). With `-f mov` or `-f matroska` every such playlist, concat and `http://` fixture failed on Windows and Linux, with and without `-protocol_whitelist file`; the whitelist is defence in depth that keeps the rule independent of the build's default.
+- **No shell, no inherited secrets.** Arguments go through `ArgumentList`; the environment is cleared (ffmpeg needs none on Windows, measured; the static Linux build was not tried with a fully empty one); standard input is closed; the working folder is a fresh empty temporary folder, deleted afterwards; the priority is `BelowNormal`.
+- **Hard limits.** The whole process tree is killed at `Files:Video:Timeout`, at the output cap and on cancellation; standard output is capped at `Files:Video:MaxFrameBytes` and must start with the PNG signature; standard error is read, capped at 4 KiB, and reaches the log only as one short line with control, separator and format characters replaced.
+- **Failure costs the video its thumbnail only.** The existing pixel cap applies to the frame before it is decoded.
+- **The process runs with the API's own permissions.** The template applies no seccomp profile or container sandbox, so run the API under a low-privilege account, keep ffmpeg updated, and treat the setting as opt-in ([deployment notes](../deployment/production-checklist.md#file-storage)).
+
+### Known limits
+
+- **The forced demuxer does not close every read-another-file route.** It blocks the playlist, concat and network inputs that were measured. The template does not claim more: an MP4 can carry a data reference (`dref`) that names another local file, and ffmpeg's `enable_drefs` option, which follows it, is off by default and not turned on here, but this route was not tested. The process can read anything the API's account can read; that is why the account must be low-privilege.
+- **Symlinks and junctions inside the root are followed.** The key is shape-checked and the path must lie inside the root by name, but a link someone places inside the storage root is followed, so ffmpeg would read what it points to, as every storage operation does ([Storage root and deployment](#storage-root-and-deployment)). Keep write access to the root to the application identity and administrators.
+- **Native parser of untrusted video.** An ffmpeg vulnerability in the MP4 or WebM demuxers or the decoders is the residual risk. Keep ffmpeg updated; the template does not update it.
+- **The temporary copy costs disk.** When the storage gives no local path, the whole video is copied to the system temp folder first: up to `Files:Kinds:Video:MaxBytes` (500 MiB by default) for each video processed at the same time. The local store does not need it.
+- **A process that survives the kill could leave a folder behind.** Each run uses a folder `TemplateName.Ffmpeg-*` in the system temp folder; it is deleted after the run, but a program that outlived the kill could keep it, and nothing sweeps them. The kill waits at most 10 seconds for the tree to end.
+- **A short clip.** A video shorter than `Files:Video:PosterOffset` is retried at offset 0 and normally gets its first frame; with an offset of `00:00:00` there is no retry.
+- **The timeout is 30 seconds by default** for each run, and `Files:Video:Timeout` may not exceed 5 minutes (the host refuses to start above it). A run that takes longer is killed and the video then has no thumbnail. Before you raise it, read the next section: the timeout is bounded by the outbox lease.
+- **ffmpeg's memory is not capped.** The template limits ffmpeg's time (`Files:Video:Timeout`), standard output (`Files:Video:MaxFrameBytes`) and standard error, and nothing else. The pixel cap of `IImageProcessor` applies only to the frame ffmpeg has already decoded and scaled, so it says nothing about what ffmpeg itself needs to decode the video, which a large keyframe can make large (the template did not measure how large). Put the limit on the host: a container memory limit, and on IIS the application pool's private memory limit, sized for a large keyframe ([checklist](../deployment/production-checklist.md#file-storage)); a run that goes over is killed by the host and the video has no thumbnail. `-max_pixels` and `-threads 1` were not measured and are not in the command line; they are possible future hardening.
+- **No licence is shipped.** The measured ffmpeg builds were GPL (`--enable-gpl --enable-version3`); a build may be LGPL or GPL. The template does not ship ffmpeg: the project checks the terms of the build it distributes ([deployment notes](../deployment/production-checklist.md#file-storage)).
+
+### The timeout and the outbox lease
+
+The poster runs inside the outbox handler, and the dispatcher claims a whole batch of messages (`Outbox:BatchSize`, 20 by default) under one lease of `Outbox:LeaseDuration` (one minute by default; the setting is shared by every module's outbox). One video can take up to two runs of `Files:Video:Timeout`, each followed by up to 10 seconds of waiting for the process tree to end: in the worst case `2 x Timeout + 20 s`, which is 80 seconds with the default timeout and so already more than the default lease. A typical poster took under a second where it was measured, so the worst case needs a video that makes ffmpeg time out on both runs. What happens when a run outlasts the lease:
+
+- **Duplicate processing across instances.** `FileObject` has no concurrency token. Once the lease is over, another instance can claim the same message and process the video again while the first still works on it; both save, the last save wins and the other thumbnail blob is left without a row until the cleanup job's orphan sweep removes it ([Retention](#retention)). The video's own bytes are never touched, so the result is a correct file and one wasted blob.
+- **Head-of-line delay.** A slow video holds the rest of its batch: the dispatcher stops at the first message whose lease has run out and the others wait for a later claim.
+
+The template validates the ceiling (5 minutes) and does **not** check the timeout against `Outbox:LeaseDuration`: the default timeout does not fit the default lease in the worst case, so such a check would refuse the shipped defaults whenever ffmpeg is turned on, and the lease is shared by every module. Keep `2 x Files:Video:Timeout + 20 s` below `Outbox:LeaseDuration` yourself: lower the timeout (15 seconds fits the default lease), or raise `Outbox:LeaseDuration` knowing that a crashed instance's messages then wait that long before another instance retries them, for every module.
+
 ## Attaching a file in your module
 
 A module that lets its users attach a file (a profile picture, a receipt on an expense) references `TemplateName.Modules.Files.Contracts` only, never the Files module, and never reads the `files` schema.
@@ -212,6 +286,10 @@ Section `Files`, validated on start ([`services/api.md`](../services/api.md#file
 | `Files:Kinds:Video:MaxBytes` | `524288000` (500 MiB) | The largest video. The largest cap of all kinds plus 1 MiB is the upload route's body limit, and the IIS limit in `web.config` must follow it. |
 | `Files:Images:MaxPixels` | `50000000` | The most pixels an image may have; larger is quarantined before decoding. Lower it on small hosts ([memory](#image-processing)). |
 | `Files:Images:ThumbnailLongEdge` | `320` | The longer side of a thumbnail, in pixels. |
+| `Files:Video:FfmpegPath` | empty (off) | The absolute path of an ffmpeg program the project installed; empty turns video thumbnails off. Never looked up through `PATH`; the template ships none ([Video thumbnails](#video-thumbnails)). |
+| `Files:Video:Timeout` | `00:00:30` | How long one ffmpeg run may take before its whole process tree is killed; greater than zero and at most `00:05:00`. A video gets up to two runs inside one outbox claim, so keep `2 x Timeout + 20 s` below `Outbox:LeaseDuration` ([The timeout and the outbox lease](#the-timeout-and-the-outbox-lease)). |
+| `Files:Video:PosterOffset` | `00:00:01` | How far into the video the poster frame is taken; `00:00:00` takes the first frame. |
+| `Files:Video:MaxFrameBytes` | `16777216` (16 MiB) | The most bytes ffmpeg may write as the frame; more is a failed run. |
 | `Files:MaxBytesPerUser` | `1073741824` (1 GiB) | The [quota](#quota). |
 | `Files:Retention:Deleted` | `30.00:00:00` | How long a deleted file's blobs and row are kept; zero turns that step off. |
 | `Files:Retention:Quarantined` | `30.00:00:00` | How long a quarantined file is kept; zero turns that step off. |
@@ -235,7 +313,7 @@ Blobs live outside the database: the original under `{yyyy}/{MM}/{guid}`, its th
 
 ## Background processing
 
-`FileUploadedDomainEventHandler` (`Application/Processing/`) runs from the Files outbox after an upload is saved, so a file stays `Scanning` for about one outbox polling interval (`Outbox:PollingInterval`, 5 seconds) plus the processing time. Delivery is at least once, so it does nothing to a file that is deleted or no longer `Scanning`. It passes the blob to `IFileScanner`; an `Infected` verdict quarantines the file. A document or video then becomes `Available` with its bytes untouched. An image goes to `IImageProcessor` ([Image processing](#image-processing)); its new size, SHA-256 and dimensions are saved with `Available`. A file whose blob is missing (the ambiguous commit in [Upload](#upload)) is quarantined with a warning instead of being retried. Any other failure throws, and the outbox retries.
+`FileUploadedDomainEventHandler` (`Application/Processing/`) runs from the Files outbox after an upload is saved, so a file stays `Scanning` for about one outbox polling interval (`Outbox:PollingInterval`, 5 seconds) plus the processing time. Delivery is at least once, so it does nothing to a file that is deleted or no longer `Scanning`. It passes the blob to `IFileScanner`; an `Infected` verdict quarantines the file. A document then becomes `Available` with its bytes untouched; so does a video, after the optional poster step ([Video thumbnails](#video-thumbnails)), which never changes the video's bytes. An image goes to `IImageProcessor` ([Image processing](#image-processing)); its new size, SHA-256 and dimensions are saved with `Available`. A file whose blob is missing (the ambiguous commit in [Upload](#upload)) is quarantined with a warning instead of being retried. Any other failure throws, and the outbox retries.
 
 The default scanner, `PassThroughFileScanner`, reports every file clean. A project plugs a real scanner in by replacing the `IFileScanner` registration after `AddFilesModule`.
 
@@ -283,7 +361,12 @@ Log messages (all with the file id or key, never its contents or name):
 | Warning | `File {FileId} has no stored blob (its upload's save outcome was ambiguous) and is quarantined` | Processing found no blob for a `Scanning` file |
 | Warning | `Image {FileId} could not be decoded and is quarantined` | A corrupt or truncated image |
 | Warning | `Image {FileId} has more pixels than Files:Images:MaxPixels and is quarantined` | An image over the pixel limit |
-| Warning | `Could not delete thumbnail {StorageKey} of an image whose processing failed` | A processing failure after the thumbnail was written |
+| Warning | `Could not delete thumbnail {StorageKey} of a file whose processing failed` | A processing failure after the thumbnail was written (an image's or a video's) |
+| Warning | `Video {FileId} could not get a poster and stays without a thumbnail: {Reason}` | Any poster failure: ffmpeg missing, not startable, crashed, timed out, wrote too much or not a PNG, gave no frame, or a frame the image processor could not decode; `{Reason}` is at most 200 characters, one line, and may carry a short sanitised piece of ffmpeg's own error text |
+| Warning | `The poster frame of video {FileId} has more pixels than Files:Images:MaxPixels; the video stays without a thumbnail` | A frame over the pixel cap (only possible with a very low `MaxPixels`, since a frame is at most 1280 pixels a side) |
+| Warning | `Could not delete the temporary copy of a video in {Folder}` | The poster step copied a video to the temp folder (storage without a local path) and could not remove the copy |
+| Information | `Video posters are on: {Version}` | Start, when `Files:Video:FfmpegPath` is set and ffmpeg answered `-version` (the first line of its answer) |
+| Debug | `ffmpeg gave no frame of {StorageKey} at the poster offset; trying the first frame` | The retry at offset 0 |
 | Warning | `Could not delete the blobs of file {FileId}; its row stays until a later cleanup run` | `FilesCleanup`, rows step |
 | Warning | `Could not delete abandoned blob {StorageKey}; a later cleanup run tries again` | `FilesCleanup`, blob sweeps |
 | Warning | `The orphan-blob sweep was skipped: files.FileObjects has no rows, so every stored blob would look unowned; a storage root must belong to exactly one database` | `FilesCleanup`, orphan sweep, empty table |
@@ -294,8 +377,8 @@ The readiness checks are `files` (the `FilesDbContext` database check, as for ev
 
 ## Testing
 
-- Unit tests, `tests/TemplateName.UnitTests/Files/`: the type policy and the sniffer as tables (polyglots, extension mismatches, SVG, truncated and empty heads, text encodings), the byte cap and checksum (`LimitedHashingStreamTests`), file-name sanitising, the upload handler (quota before and after counting, every failure deleting its blobs), the multipart reader (the file part found by its file name, a second file part ignored, oversized fields, boundaries), the download headers (`Content-Disposition`, the `inline` rule, ranges), the status transitions of `FileObject`, the delete handlers, the list validators, `FilesOptions` validation, the permission source, the startup check and the health check, the local store, and the image processor (sRGB, all eight EXIF orientations, metadata stripped, GIF kept, animated images flattened, WebP thumbnails).
-- Integration tests, `tests/TemplateName.IntegrationTests/Files/` (SQL Server in a container and a temporary root): `UploadTests` (each kind, 413 with no blob left, 415, the quota, the rate limit, a second part ignored), `DownloadTests` (404 for another user, 206 and 416, 304, quarantine blocking the content, `inline`), `ProcessingTests` (EXIF gone, thumbnails, the handler idempotent), `DeleteAndContractsTests` (delete, the integration event, `IFileDirectory`), `FilesCleanupJobTests` (each retention step, orphans and thumbnails, the orphan-sweep brakes), `FilesPersistenceTests` (the schema, the indexes, the seeded permissions). The upgrade-path test applies `UpgradePath/Seeds/Files/InitialFiles.*.sql`.
+- Unit tests, `tests/TemplateName.UnitTests/Files/`: the type policy and the sniffer as tables (polyglots, extension mismatches, SVG, truncated and empty heads, text encodings), the byte cap and checksum (`LimitedHashingStreamTests`), file-name sanitising, the upload handler (quota before and after counting, every failure deleting its blobs), the multipart reader (the file part found by its file name, a second file part ignored, oversized fields, boundaries), the download headers (`Content-Disposition`, the `inline` rule, ranges), the status transitions of `FileObject`, the delete handlers, the list validators, `FilesOptions` validation, the permission source, the startup check and the health check, the local store, and the image processor (sRGB, all eight EXIF orientations, metadata stripped, GIF kept, animated images flattened, WebP thumbnails). The video poster step is tested in `Files/Video/` against a small fake ffmpeg program, `tests/TemplateName.Tests.FakeFfmpeg/` (it can return a frame, sleep, exit non-zero, write too much, write junk, write nothing or flood standard error), which proves the argument order, the cleared environment, the timeout and cancellation kills of the whole process tree, the output cap, the retry at offset 0, the temp copy and its removal, the startup check and the handler's non-fatal rules on any machine. One test runs a real ffmpeg and is skipped unless the environment variable `FFMPEG_PATH` names one.
+- Integration tests, `tests/TemplateName.IntegrationTests/Files/` (SQL Server in a container and a temporary root): `UploadTests` (each kind, 413 with no blob left, 415, the quota, the rate limit, a second part ignored), `DownloadTests` (404 for another user, 206 and 416, 304, quarantine blocking the content, `inline`), `ProcessingTests` (EXIF gone, thumbnails, the handler idempotent), `DeleteAndContractsTests` (delete, the integration event, `IFileDirectory`), `FilesCleanupJobTests` (each retention step, orphans and thumbnails, the orphan-sweep brakes), `FilesPersistenceTests` (the schema, the indexes, the seeded permissions), `VideoThumbnailTests` (an MP4 gets a WebP thumbnail with the fake ffmpeg configured, none without it, a failing ffmpeg still leaves the video available, a bad path refuses to start the host). The upgrade-path test applies `UpgradePath/Seeds/Files/InitialFiles.*.sql`.
 - The architecture tests apply the layering, boundary, contracts and documentation rules to the module like any other.
 <!--#if (notifications && includeSample && files)-->
 - The OpenAPI snapshot holds the routes, the upload's `multipart/form-data` body included (ADR 0011).
@@ -311,6 +394,7 @@ The readiness checks are `files` (the `FilesDbContext` database check, as for ev
 - **The upload rate limit is fixed** at 30 a minute per user (`files-upload`), with no setting.
 - **The quota can be overshot** by up to one file under concurrent uploads, and by image processing ([Quota](#quota)).
 - **Browsers cannot stream a private video** through `<video src>` ([Downloads](#downloads)); inline PDFs render from the API's origin without a sandbox.
+- **A video's thumbnail needs ffmpeg and is for new uploads only.** It is off until the project installs ffmpeg and sets `Files:Video:FfmpegPath`; videos uploaded earlier are not backfilled; a video's width and height stay null; and ffmpeg is a native parser of untrusted input that cannot be fully contained by the template ([Video thumbnails](#video-thumbnails), including its known limits).
 - **An image the library cannot process stays `Scanning`.** If the image library cannot allocate memory for a decode or a resize returns nothing, the processing step throws and the outbox retries until it gives up; the file stays in Scanning and counts toward the quota until retention or a delete.
 - **An ambiguous upload commit ends quarantined.** If the database commit succeeds but the response is lost after the blob was deleted, the file is quarantined and reclaimed by retention.
 - **The Malay and Chinese error messages** are drafts awaiting a native speaker's review.

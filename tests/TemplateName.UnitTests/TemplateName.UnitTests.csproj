@@ -43,4 +43,21 @@
   </ItemGroup>
   <!--#endif-->
 
+  <!--#if (files)-->
+  <ItemGroup>
+    <!-- The fake ffmpeg of the video poster tests: built with this project, its output copied into {OutDir}fake-ffmpeg-files (FakeFfmpegHarness copies that folder for each test). -->
+    <ProjectReference Include="..\TemplateName.Tests.FakeFfmpeg\TemplateName.Tests.FakeFfmpeg.csproj" ReferenceOutputAssembly="false" OutputItemType="FakeFfmpegBuild" />
+  </ItemGroup>
+
+  <Target Name="CopyFakeFfmpeg" AfterTargets="Build">
+    <PropertyGroup>
+      <_FakeFfmpegDirectory>@(FakeFfmpegBuild->'%(RootDir)%(Directory)')</_FakeFfmpegDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <_FakeFfmpegFile Include="$(_FakeFfmpegDirectory)*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_FakeFfmpegFile)" DestinationFolder="$(OutDir)fake-ffmpeg-files" SkipUnchangedFiles="true" />
+  </Target>
+  <!--#endif-->
+
 </Project>

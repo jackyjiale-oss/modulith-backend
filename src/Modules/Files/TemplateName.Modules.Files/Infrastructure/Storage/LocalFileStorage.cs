@@ -12,7 +12,7 @@ namespace TemplateName.Modules.Files.Infrastructure.Storage;
 /// <see cref="FileStorageKeys"/> and then resolved and confirmed to stay inside the root, so a key can never address another path.
 /// Stateless, so it is registered as a singleton.
 /// </summary>
-internal sealed class LocalFileStorage : IFileStorage
+internal sealed class LocalFileStorage : IFileStorage, ILocalFilePathResolver
 {
     private const string PartialFolder = ".partial";
     private const int BufferSize = 81920;
@@ -121,6 +121,39 @@ internal sealed class LocalFileStorage : IFileStorage
     }
 
     /// <summary>
+    /// The file behind <paramref name="storageKey"/> for a caller that needs a real path (see <see cref="ILocalFilePathResolver"/>). The key
+    /// gets the same strict shape check as every other operation and the resolved path must stay inside the root, so neither
+    /// <c>.partial</c> nor any path outside the two key shapes can be named. Never throws: anything that goes wrong is a false.
+    /// </summary>
+    public bool TryGetPath(string storageKey, out string path)
+    {
+        path = string.Empty;
+        if (!FileStorageKeys.IsKey(storageKey))
+        {
+            return false;
+        }
+
+        try
+        {
+            var candidate = Path.GetFullPath(Path.Combine(_root, storageKey));
+            if (!IsInsideRoot(candidate) || !File.Exists(candidate))
+            {
+                return false;
+            }
+
+            path = candidate;
+            return true;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or IOException
+            or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // The key has already passed the shape check, so this is the file system refusing the path; "no usable path" is the answer.
+            path = string.Empty;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Deletes the files directly in <c>{root}/.partial</c> last written before <paramref name="cutoff"/>: the leftovers of writes that a
     /// crash interrupted before their cleanup ran. Nothing outside that folder is touched, and a file it cannot delete is skipped.
     /// </summary>
@@ -206,11 +239,13 @@ internal sealed class LocalFileStorage : IFileStorage
 
     private void EnsureInsideRoot(string path, string key)
     {
-        if (!path.StartsWith(_root + Path.DirectorySeparatorChar, PathComparison))
+        if (!IsInsideRoot(path))
         {
             throw new ArgumentException($"'{key}' resolves outside the storage root.", nameof(key));
         }
     }
+
+    private bool IsInsideRoot(string path) => path.StartsWith(_root + Path.DirectorySeparatorChar, PathComparison);
 
     private static void TryDelete(string path)
     {

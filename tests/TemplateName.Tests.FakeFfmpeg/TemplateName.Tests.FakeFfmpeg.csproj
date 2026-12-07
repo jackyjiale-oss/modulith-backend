@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A stand-in for ffmpeg, started by path by the tests of the video poster code (tests/TemplateName.UnitTests/Files/Video/FakeFfmpegHarness.cs).
+    A real executable, because the code under test starts a program; its behaviour is read from files next to it, so one build serves every scenario.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>fake-ffmpeg</AssemblyName>
+    <RootNamespace>TemplateName.Tests.FakeFfmpeg</RootNamespace>
+    <UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+
+</Project>

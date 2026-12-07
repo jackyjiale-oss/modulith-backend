@@ -535,11 +535,13 @@ expect_part "$include_sample" "includeSample=$include_sample" \
 expect_part "$files" "files=$files" \
   src/Modules/Files \
   "src/Host/$project_name.Api/web.config" \
+  "tests/$project_name.Tests.FakeFfmpeg" \
   "tests/$project_name.UnitTests/Files" \
   "tests/$project_name.IntegrationTests/Files" \
   "tests/$project_name.IntegrationTests/UpgradePath/Seeds/Files" \
   docs/modules/files.md \
-  docs/adr/0044-file-storage-module.md
+  docs/adr/0044-file-storage-module.md \
+  docs/adr/0045-video-poster-with-ffmpeg.md
 redis_kept=true
 if [[ "$caching" == "memory" ]]; then redis_kept=false; fi
 expect_part "$redis_kept" "caching=$caching" \

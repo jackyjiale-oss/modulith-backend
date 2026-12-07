@@ -78,6 +78,28 @@ A new named volume starts as a copy of the image's folder, owner included, so th
 - **Several containers** must mount the same storage (a shared volume or a network file system) and use the same database, or a file uploaded through one is not found by another.
 - **Disk space.** No total disk cap exists: each account may use up to `Files:MaxBytesPerUser`, so watch the volume's free space.
 - **The proxy's body limit.** Uploads reach 500 MiB by default (the video cap), and a proxy in front usually refuses far less: nginx's `client_max_body_size` defaults to 1 MB. Raise it for `/api/v1/files` to the largest `Files:Kinds:*:MaxBytes` plus 1 MiB, and raise the proxy's read timeout for slow uploads ([below](#behind-a-proxy-or-load-balancer)).
+
+### Video thumbnails (ffmpeg)
+
+A video gets a thumbnail only when the project installs ffmpeg and sets `Files__Video__FfmpegPath`; the template's image contains none, and with the setting empty (the default) nothing changes ([Files module: Video thumbnails](../modules/files.md#video-thumbnails), [ADR 0045](../adr/0045-video-poster-with-ffmpeg.md)). The final image is chiseled: no shell, no package manager, and a non-root user (`APP_UID`, 1654). So ffmpeg cannot be installed in it with a package manager; **copy a static ffmpeg binary in from a build stage of your own Dockerfile** (a static build, because a dynamically linked one needs shared libraries the image cannot install), make it readable and executable for the image user, and point the setting at its absolute path. The pattern, with a placeholder for the source (the template names no download and checksum; take the binary from a source you trust, verify its checksum or signature yourself and pin it by digest or hash):
+
+```dockerfile
+# In your Dockerfile, not the template's. <source> is a stage or image that holds one static ffmpeg binary you verified.
+FROM <source> AS ffmpeg
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
+# ... as in build/docker/Dockerfile ...
+COPY --from=ffmpeg --chmod=0555 <path of the binary in that stage> /opt/ffmpeg/ffmpeg
+ENV Files__Video__FfmpegPath=/opt/ffmpeg/ffmpeg
+USER $APP_UID
+```
+
+- **BuildKit.** `COPY --chmod` needs BuildKit, which is the default builder of current Docker; with the legacy builder, set the mode in the source stage instead.
+- **Run it as the image user.** The process runs with the API's own permissions, so leave `USER $APP_UID` in place and never run the container as root to make ffmpeg work. Add no capability and no host mount for it.
+- **The start-up check.** With the path set the container **exits at start** unless the file exists and `ffmpeg -version` answers within 10 seconds, naming `Files:Video:FfmpegPath`: a wrong path or a binary the image cannot run shows at the deploy, not at the first upload.
+- **Temp space.** Each run (and the start-up check) makes a `TemplateName.Ffmpeg-*` folder in the container's temp folder, so with a read-only root file system give it a writable temp folder (a `tmpfs` mount).
+- **Keep it updated.** ffmpeg is a native parser of untrusted video and the template does not update it: rebuild the image when ffmpeg publishes a security fix.
+- **Licence.** The template does not ship ffmpeg. The ffmpeg binaries the template's tests measured were GPL builds (`--enable-gpl --enable-version3`); a build may be LGPL or GPL, and a project that puts a binary in its image distributes it. Read the terms of **your** build before you ship it ([production checklist](production-checklist.md#file-storage)).
 <!--#endif-->
 
 ## The key ring certificate

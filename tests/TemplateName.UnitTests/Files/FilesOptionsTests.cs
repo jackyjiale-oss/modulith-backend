@@ -97,6 +97,107 @@ public sealed class FilesOptionsTests
     }
 
     [Fact]
+    public void Shipped_video_settings_are_off_and_have_the_documented_defaults()
+    {
+        var options = ShippedDefaults();
+
+        string.IsNullOrWhiteSpace(options.Video.FfmpegPath).ShouldBeTrue("the shipped settings carry no ffmpeg path: the feature is off until an operator sets one");
+        options.Video.IsEnabled.ShouldBeFalse();
+        options.Video.Timeout.ShouldBe(TimeSpan.FromSeconds(30));
+        options.Video.PosterOffset.ShouldBe(TimeSpan.FromSeconds(1));
+        options.Video.MaxFrameBytes.ShouldBe(16_777_216);
+    }
+
+    [Theory]
+    [InlineData("00:00:00")]
+    [InlineData("-00:00:05")]
+    public void Video_timeout_must_be_positive(string timeout)
+    {
+        var options = Valid();
+        options.Video.Timeout = TimeSpan.Parse(timeout, System.Globalization.CultureInfo.InvariantCulture);
+
+        Errors(options).ShouldContain(error => error.Contains("Video:Timeout", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("00:05:00", false)]
+    [InlineData("00:05:01", true)]
+    [InlineData("24.20:31:23", true)]
+    public void Video_timeout_has_a_ceiling_of_five_minutes(string timeout, bool refused)
+    {
+        var options = Valid();
+        options.Video.Timeout = TimeSpan.Parse(timeout, System.Globalization.CultureInfo.InvariantCulture);
+
+        var message = Errors(options).FirstOrDefault(error => error.Contains("Video:Timeout", StringComparison.Ordinal));
+
+        (message is not null).ShouldBe(refused);
+        if (refused)
+        {
+            message.ShouldNotBeNull().ShouldContain("00:05:00");
+        }
+    }
+
+    [Fact]
+    public void Video_poster_offset_may_be_zero_but_not_negative()
+    {
+        var options = Valid();
+        options.Video.PosterOffset = TimeSpan.Zero;
+        Errors(options).ShouldNotContain(error => error.Contains("Video:PosterOffset", StringComparison.Ordinal));
+
+        options.Video.PosterOffset = TimeSpan.FromSeconds(-1);
+        Errors(options).ShouldContain(error => error.Contains("Video:PosterOffset", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Video_max_frame_bytes_must_be_positive(long maxFrameBytes)
+    {
+        var options = Valid();
+        options.Video.MaxFrameBytes = maxFrameBytes;
+
+        Errors(options).ShouldContain(error => error.Contains("Video:MaxFrameBytes", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("ffmpeg")]
+    [InlineData("./ffmpeg")]
+    [InlineData(@"..\ffmpeg.exe")]
+    [InlineData("tools/ffmpeg")]
+    public void A_relative_ffmpeg_path_is_refused(string path)
+    {
+        var options = Valid();
+        options.Video.FfmpegPath = path;
+
+        Errors(options).ShouldContain(error =>
+            error.Contains("Video:FfmpegPath", StringComparison.Ordinal)
+            && error.Contains("an absolute path to the ffmpeg program (no lookup through PATH)", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void An_empty_ffmpeg_path_is_valid_and_not_enabled(string? path)
+    {
+        var options = Valid();
+        options.Video.FfmpegPath = path;
+
+        Errors(options).ShouldBeEmpty();
+        options.Video.IsEnabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void An_absolute_ffmpeg_path_is_valid_and_enabled()
+    {
+        var options = Valid();
+        options.Video.FfmpegPath = $"  {Path.GetFullPath(Path.Combine("tools", "ffmpeg"))}  ";
+
+        Errors(options).ShouldBeEmpty();
+        options.Video.IsEnabled.ShouldBeTrue();
+    }
+
+    [Fact]
     public void A_negative_retention_is_refused_and_zero_turns_the_cleanup_off()
     {
         var options = Valid();
@@ -267,6 +368,10 @@ public sealed class FilesOptionsTests
         ["Files:MaxBytesPerUser"] = (1024 * Mebibyte).ToString(System.Globalization.CultureInfo.InvariantCulture),
         ["Files:Retention:Deleted"] = "30.00:00:00",
         ["Files:Retention:Quarantined"] = "30.00:00:00",
+        ["Files:Video:FfmpegPath"] = "",
+        ["Files:Video:Timeout"] = "00:00:30",
+        ["Files:Video:PosterOffset"] = "00:00:01",
+        ["Files:Video:MaxFrameBytes"] = "16777216",
     };
 
     private static ServiceProvider Register(IReadOnlyDictionary<string, string?> settings)

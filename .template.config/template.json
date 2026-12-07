@@ -173,11 +173,13 @@
           "exclude": [
             "src/Modules/Files/**",
             "src/Host/TemplateName.Api/web.config",
+            "tests/TemplateName.Tests.FakeFfmpeg/**",
             "tests/TemplateName.UnitTests/Files/**",
             "tests/TemplateName.IntegrationTests/Files/**",
             "tests/TemplateName.IntegrationTests/UpgradePath/Seeds/Files/**",
             "docs/modules/files.md",
-            "docs/adr/0044-file-storage-module.md"
+            "docs/adr/0044-file-storage-module.md",
+            "docs/adr/0045-video-poster-with-ffmpeg.md"
           ]
         },
         {

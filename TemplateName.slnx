@@ -40,5 +40,8 @@
     <Project Path="tests/TemplateName.ArchitectureTests/TemplateName.ArchitectureTests.csproj" />
     <Project Path="tests/TemplateName.UnitTests/TemplateName.UnitTests.csproj" />
     <Project Path="tests/TemplateName.IntegrationTests/TemplateName.IntegrationTests.csproj" />
+    <!--#if (files)-->
+    <Project Path="tests/TemplateName.Tests.FakeFfmpeg/TemplateName.Tests.FakeFfmpeg.csproj" />
+    <!--#endif-->
   </Folder>
 </Solution>
