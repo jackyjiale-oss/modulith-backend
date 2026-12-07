@@ -2,10 +2,11 @@
 
 # Template switch markers
 
-Rows: 68
+Rows: 69
 
 | file | kinds | expressions |
 | --- | --- | --- |
+| .gitleaks.toml | #if | files |
 | BACKEND_TEMPLATE_BLUEPRINT.md | //#if | notifications |
 | CONTRIBUTING.md | <!--#if | files; includeSample; notifications |
 | Directory.Packages.props | <!--#if | caching == "redis"; files; notifications |
