@@ -144,6 +144,21 @@ public sealed class FakeFfmpegHarnessTests
     }
 
     [Fact]
+    public async Task HostileStderr_writes_control_characters_and_a_long_line_then_exits_non_zero()
+    {
+        using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.HostileStderr);
+
+        var run = await RunAsync(fake.Path, ["-i", "a.mp4"]);
+
+        run.ExitCode.ShouldBe(3);
+        run.Output.ShouldBeEmpty();
+        run.Error.ShouldContain("\r\nForged: entry\n");
+        run.Error.ShouldContain('\0');
+        run.Error.ShouldContain('\u001b');
+        run.Error.Length.ShouldBeGreaterThan(5000);
+    }
+
+    [Fact]
     public async Task EmptyUnlessOffsetZero_answers_by_offset()
     {
         var frame = ImageFixtures.Png(16, 9);

@@ -33,6 +33,12 @@ internal enum FakeFfmpegScenario
 
     /// <summary>Writes 1 MiB to standard error, then the frame to standard output: a deadlock probe for a caller that reads one pipe at a time.</summary>
     ChattyStderrThenPng,
+
+    /// <summary>
+    /// Exits 3 after writing hostile text to standard error: CR, LF, tab, NUL, an escape sequence, DEL, a C1 control and a line of
+    /// 5,000 characters, as a crafted video could make ffmpeg echo.
+    /// </summary>
+    HostileStderr,
 }
 
 /// <summary>

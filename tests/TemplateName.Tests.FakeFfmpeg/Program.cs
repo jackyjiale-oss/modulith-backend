@@ -93,6 +93,11 @@ switch (scenario)
         WriteOutput(Frame());
         return 0;
 
+    case "HostileStderr":
+        Console.Error.Write("first line\r\nForged: entry\n\tafter a tab\0after a nul\u001b[31mred\u007fdel\u0085next " + new string('x', 5000));
+        Console.Error.Flush();
+        return 3;
+
     default:
         Console.Error.WriteLine($"fake-ffmpeg: unknown scenario '{scenario}'");
         return 64;
