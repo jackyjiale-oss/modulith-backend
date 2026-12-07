@@ -11,7 +11,8 @@ namespace TemplateName.Modules.Files.Application.Processing;
 /// <summary>
 /// Run by the Files outbox after an upload is saved (spec "Upload flow", step 5): scans the blob, and for an image re-encodes it and
 /// writes a thumbnail, then stores the final size and checksum and sets <see cref="FileStatus.Available"/> or
-/// <see cref="FileStatus.Quarantined"/>. Delivery is at least once, so a file that is gone (deleted) or no longer
+/// <see cref="FileStatus.Quarantined"/>. A video may get a thumbnail from its poster frame (<see cref="IVideoPosterGenerator"/>); failing
+/// that it is still made available. Delivery is at least once, so a file that is gone (deleted) or no longer
 /// <see cref="FileStatus.Scanning"/> is left alone. An infected file, an image over the pixel cap and an undecodable image are
 /// quarantined, and their blob stays for the retention sweep; so is a file whose blob is missing. Any other failure throws, and the
 /// outbox retries.
@@ -22,6 +23,7 @@ internal sealed partial class FileUploadedDomainEventHandler(
     IFileStorage storage,
     IFileScanner scanner,
     IImageProcessor imageProcessor,
+    IVideoPosterGenerator videoPosterGenerator,
     TimeProvider timeProvider,
     ILogger<FileUploadedDomainEventHandler> logger) : IDomainEventHandler<FileUploadedDomainEvent>
 {
@@ -57,6 +59,12 @@ internal sealed partial class FileUploadedDomainEventHandler(
         {
             LogInfected(logger, file.Id);
             await QuarantineAsync(file, cancellationToken);
+            return;
+        }
+
+        if (file.Kind == FileKind.Video)
+        {
+            await ProcessVideoAsync(file, cancellationToken);
             return;
         }
 
@@ -119,6 +127,67 @@ internal sealed partial class FileUploadedDomainEventHandler(
         }
     }
 
+    /// <summary>
+    /// Asks the poster generator for a still of the video and turns it into the thumbnail with the image processor; the video itself is
+    /// never rewritten, so its size and checksum stay and its dimensions stay unknown. Any failure to get a usable frame (the generator
+    /// throwing, an undecodable frame, a frame over the pixel cap) is logged and leaves the video available without a thumbnail; only
+    /// cancellation propagates, so the outbox retries after a host shutdown. The thumbnail write and the save are outside that
+    /// protection: a storage or database failure throws for a retry, and the thumbnail is deleted first.
+    /// </summary>
+    private async Task ProcessVideoAsync(FileObject file, CancellationToken cancellationToken)
+    {
+        ImageResult? frame = null;
+        var overPixelCap = false;
+        try
+        {
+            await using var poster = await videoPosterGenerator.CreatePosterAsync(file.StorageKey, file.DetectedContentType, cancellationToken);
+            if (poster is not null)
+            {
+                frame = await imageProcessor.ReencodeAsync(poster, "image/png", cancellationToken);
+                overPixelCap = frame is null;
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogPosterFailed(logger, exception, file.Id, Trim(exception.Message));
+        }
+
+        if (frame is null)
+        {
+            if (overPixelCap)
+            {
+                LogPosterOverPixelCap(logger, file.Id);
+            }
+
+            Ensure(file.MarkAvailable(file.SizeBytes, file.ChecksumSha256, null, null, null));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await using (frame.Reencoded)
+        await using (frame.Thumbnail)
+        {
+            var thumbnailKey = FileStorageKeys.NewFinal(timeProvider.GetUtcNow());
+            await storage.WriteAsync(thumbnailKey, frame.Thumbnail, cancellationToken);
+            try
+            {
+                Ensure(file.MarkAvailable(file.SizeBytes, file.ChecksumSha256, null, null, thumbnailKey));
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch
+            {
+                await DeleteThumbnailAsync(thumbnailKey);
+                throw;
+            }
+        }
+    }
+
+    private static string Trim(string message)
+    {
+        const int MaxLength = 200;
+        return message.Length <= MaxLength ? message : message[..MaxLength];
+    }
+
     private async Task QuarantineAsync(FileObject file, CancellationToken cancellationToken)
     {
         Ensure(file.Quarantine());
@@ -157,6 +226,12 @@ internal sealed partial class FileUploadedDomainEventHandler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Image {FileId} has more pixels than Files:Images:MaxPixels and is quarantined")]
     private static partial void LogOverPixelCap(ILogger logger, Guid fileId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Video {FileId} could not get a poster and stays without a thumbnail: {Reason}")]
+    private static partial void LogPosterFailed(ILogger logger, Exception exception, Guid fileId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The poster frame of video {FileId} has more pixels than Files:Images:MaxPixels; the video stays without a thumbnail")]
+    private static partial void LogPosterOverPixelCap(ILogger logger, Guid fileId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete thumbnail {StorageKey} of an image whose processing failed")]
     private static partial void LogCleanupFailed(ILogger logger, Exception exception, string storageKey);

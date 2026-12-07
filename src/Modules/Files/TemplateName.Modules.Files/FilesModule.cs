@@ -55,6 +55,9 @@ public static class FilesModule
         services.TryAddScoped<IFileScanner, PassThroughFileScanner>();
         services.AddSingleton<IImageProcessor, ImageProcessor>();
 
+        // No video thumbnails by default. Task 7 replaces this with a choice by Files:Video:FfmpegPath.
+        services.TryAddSingleton<IVideoPosterGenerator, NoVideoPosterGenerator>();
+
         services.AddRecurringJob<FilesCleanupJob>();
 
         return services;

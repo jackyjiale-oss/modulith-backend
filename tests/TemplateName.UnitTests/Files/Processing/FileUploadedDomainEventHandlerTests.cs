@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -13,6 +13,7 @@ using TemplateName.Modules.Files.Application.Processing;
 using TemplateName.Modules.Files.Domain.Files;
 using TemplateName.Modules.Files.Domain.Files.Events;
 using TemplateName.Modules.Files.Infrastructure.Processing;
+using TemplateName.UnitTests.Application;
 
 namespace TemplateName.UnitTests.Files.Processing;
 
@@ -36,7 +37,10 @@ public sealed class FileUploadedDomainEventHandlerTests
         Images = new ImageOptions { MaxPixels = 4_000_000, ThumbnailLongEdge = ThumbnailLongEdge },
     };
 
+    private readonly RecordingLogger<FileUploadedDomainEventHandler> _logger = new();
+
     private IImageProcessor? _imageProcessor;
+    private IVideoPosterGenerator _posters = new NoVideoPosterGenerator();
 
     public FileUploadedDomainEventHandlerTests()
     {
@@ -314,11 +318,199 @@ public sealed class FileUploadedDomainEventHandlerTests
     }
 
     [Fact]
+    public async Task Video_without_a_poster_stays_available_without_a_thumbnail()
+    {
+        var bytes = Encoding.ASCII.GetBytes("video bytes that are never rewritten");
+        var file = Stored(bytes, "video/mp4", FileKind.Video);
+        var checksum = file.ChecksumSha256;
+        var generator = Substitute.For<IVideoPosterGenerator>();
+        generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((Stream?)null);
+        _posters = generator;
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.SizeBytes.ShouldBe(bytes.Length);
+        file.ChecksumSha256.ShouldBe(checksum);
+        file.Width.ShouldBeNull();
+        file.Height.ShouldBeNull();
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Blobs[file.StorageKey].ShouldBe(bytes);
+        _storage.Writes.ShouldBe(0);
+        await generator.Received(1).CreatePosterAsync(file.StorageKey, "video/mp4", Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_generator_returning_null_does_not_log_a_warning()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        _logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Video_with_a_poster_gets_a_thumbnail_and_no_dimensions()
+    {
+        var bytes = Encoding.ASCII.GetBytes("video bytes that are never rewritten");
+        var file = Stored(bytes, "video/mp4", FileKind.Video);
+        var checksum = file.ChecksumSha256;
+        var poster = new TrackingStream(ImageFixtures.Png(160, 90));
+        _posters = PosterReturning(poster);
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.ThumbnailStorageKey.ShouldNotBeNull();
+        file.ThumbnailStorageKey.ShouldStartWith("2026/12/");
+        FileStorageKeys.IsKey(file.ThumbnailStorageKey).ShouldBeTrue();
+        using var thumbnail = SKCodec.Create(new MemoryStream(_storage.Blobs[file.ThumbnailStorageKey]));
+        thumbnail.EncodedFormat.ShouldBe(SKEncodedImageFormat.Webp);
+        thumbnail.Info.Width.ShouldBe(ThumbnailLongEdge);
+        file.Width.ShouldBeNull();
+        file.Height.ShouldBeNull();
+        file.SizeBytes.ShouldBe(bytes.Length);
+        file.ChecksumSha256.ShouldBe(checksum);
+        _storage.Blobs[file.StorageKey].ShouldBe(bytes);
+        _storage.Blobs.Count.ShouldBe(2);
+        poster.Disposed.ShouldBeTrue();
+        _logger.Entries.ShouldBeEmpty();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_generator_failure_is_not_fatal(bool posterException)
+    {
+        var bytes = Encoding.ASCII.GetBytes("video");
+        var file = Stored(bytes, "video/mp4", FileKind.Video);
+        var generator = Substitute.For<IVideoPosterGenerator>();
+        Exception failure = posterException
+            ? new VideoPosterException("ffmpeg exited with 183")
+            : new InvalidOperationException("boom");
+        generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ThrowsAsync(failure);
+        _posters = generator;
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Writes.ShouldBe(0);
+        _storage.Blobs[file.StorageKey].ShouldBe(bytes);
+        var warning = _logger.Entries.ShouldHaveSingleItem();
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.Message.ShouldContain(failure.Message);
+        _logger.Exceptions.ShouldBe([failure]);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_frame_over_the_pixel_cap_is_not_fatal()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+        var poster = new TrackingStream(ImageFixtures.PngHeaderOnly(100_000, 100_000));
+        _posters = PosterReturning(poster);
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Writes.ShouldBe(0);
+        _logger.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
+        poster.Disposed.ShouldBeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_truncated_frame_is_not_fatal()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+        // The signature and the IHDR chunk (8 + 4 + 4 + 13 + 4 bytes), with everything after them cut off.
+        var poster = new TrackingStream(ImageFixtures.PngHeaderOnly(16, 16).AsSpan(0, 33).ToArray());
+        _posters = PosterReturning(poster);
+
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Writes.ShouldBe(0);
+        _logger.Entries.ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Warning);
+        _logger.Exceptions.ShouldHaveSingleItem().ShouldBeOfType<ImageProcessingException>();
+        poster.Disposed.ShouldBeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Cancellation_propagates_and_nothing_is_saved()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+        var generator = Substitute.For<IVideoPosterGenerator>();
+        generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException());
+        _posters = generator;
+
+        await Should.ThrowAsync<OperationCanceledException>(() => HandleAsync(file));
+
+        file.Status.ShouldBe(FileStatus.Scanning);
+        file.ThumbnailStorageKey.ShouldBeNull();
+        _storage.Blobs.Keys.ShouldBe([file.StorageKey]);
+        _logger.Entries.ShouldBeEmpty();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(Ct);
+    }
+
+    [Fact]
+    public async Task A_redelivered_video_does_nothing()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+        var generator = Substitute.For<IVideoPosterGenerator>();
+        generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new MemoryStream(ImageFixtures.Png(64, 36)));
+        _posters = generator;
+
+        await HandleAsync(file);
+        var thumbnailKey = file.ThumbnailStorageKey;
+        await HandleAsync(file);
+
+        file.Status.ShouldBe(FileStatus.Available);
+        file.ThumbnailStorageKey.ShouldBe(thumbnailKey);
+        _storage.Writes.ShouldBe(1);
+        await generator.Received(1).CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_failed_save_deletes_the_video_thumbnail()
+    {
+        var file = Stored(Encoding.ASCII.GetBytes("video"), "video/mp4", FileKind.Video);
+        var poster = new TrackingStream(ImageFixtures.Png(64, 36));
+        _posters = PosterReturning(poster);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("database down"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(file));
+
+        _storage.Blobs.Keys.ShouldBe([file.StorageKey]);
+        _storage.CleanupTokensWereUncancellable.ShouldBeTrue();
+        poster.Disposed.ShouldBeTrue();
+        _logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task The_pass_through_scanner_reports_every_file_clean()
     {
         var verdict = await new PassThroughFileScanner().ScanAsync(new MemoryStream([1, 2, 3]), Ct);
 
         verdict.ShouldBe(ScanVerdict.Clean);
+    }
+
+    private static IVideoPosterGenerator PosterReturning(Stream poster)
+    {
+        var generator = Substitute.For<IVideoPosterGenerator>();
+        generator.CreatePosterAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(poster);
+        return generator;
     }
 
     private static byte[] ReadAll(Stream stream)
@@ -347,8 +539,21 @@ public sealed class FileUploadedDomainEventHandlerTests
         _storage,
         _scanner,
         _imageProcessor ?? new ImageProcessor(Options.Create(_options)),
+        _posters,
         _timeProvider,
-        NullLogger<FileUploadedDomainEventHandler>.Instance);
+        _logger);
+
+    /// <summary>A poster stream that records whether the handler disposed it.</summary>
+    private sealed class TrackingStream(byte[] bytes) : MemoryStream(bytes, writable: false)
+    {
+        public bool Disposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed = true;
+            base.Dispose(disposing);
+        }
+    }
 
     /// <summary>Keeps blobs in memory and records the tokens of deletes, which only a cleanup issues here.</summary>
     private sealed class FakeFileStorage : IFileStorage
