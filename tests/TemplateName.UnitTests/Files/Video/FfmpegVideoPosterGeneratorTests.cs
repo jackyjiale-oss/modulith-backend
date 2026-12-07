@@ -265,7 +265,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
     {
         using var fake = FakeFfmpegHarness.Create(FakeFfmpegScenario.Png);
         var cleared = await ClearedEnvironmentBaselineAsync(fake);
-        Environment.SetEnvironmentVariable("TEMPLATENAME_FFMPEG_TEST_SECRET", "must-not-leak");
+        Environment.SetEnvironmentVariable("FFMPEG_TEST_SECRET", "must-not-leak");
         try
         {
             await using var poster = await Generator(fake.Path, new FixedResolver(Video("clip"))).CreatePosterAsync(StorageKey, "video/mp4", Cancel);
@@ -276,7 +276,7 @@ public sealed class FfmpegVideoPosterGeneratorTests : IDisposable
         }
         finally
         {
-            Environment.SetEnvironmentVariable("TEMPLATENAME_FFMPEG_TEST_SECRET", null);
+            Environment.SetEnvironmentVariable("FFMPEG_TEST_SECRET", null);
         }
     }
 
